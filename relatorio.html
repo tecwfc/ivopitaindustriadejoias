@@ -816,6 +816,9 @@
         // ============================================
         // RENDERIZAR TABELA
         // ============================================
+                // ============================================
+        // RENDERIZAR TABELA (CORRIGIDA)
+        // ============================================
         function renderizarTabelaVendas() {
             const tbody = document.getElementById('vendas-tbody');
             if (!tbody) return;
@@ -823,7 +826,6 @@
             vendasSelecionadas.clear();
             atualizarContadorSelecionados();
 
-            // 1) Inicializa DataTables se ainda não foi
             if (!$.fn.DataTable.isDataTable('#vendasTable')) {
                 tbody.innerHTML = '';
                 dataTableVendasInstance = $('#vendasTable').DataTable({
@@ -840,16 +842,14 @@
                 });
             }
 
-            // 2) Monta as linhas
             const linhas = [];
 
             if (vendasFiltradas.length === 0) {
-                // ⚠️ ATENÇÃO: colspan 11 agora (era 10)
                 linhas.push([
                     '<div class="text-center py-6 text-gray-400 text-sm" colspan="11"><i class="fas fa-inbox text-2xl block mb-2"></i>Nenhum pedido encontrado com os filtros aplicados</div>'
                 ]);
             } else {
-                vendasFiltradas.forEach((v, index) => {
+                vendasFiltradas.forEach((v) => {
                     const statusReal = v.status || 'Pago';
                     const statusClass = statusReal === 'Pago' ? 'status-pago'
                         : (statusReal === 'Pendente' ? 'status-pendente' : 'status-cancelado');
@@ -857,73 +857,59 @@
                     const dataFormatada = formatarData(v.data);
                     const itensTexto = formatarItens(v.itens);
 
-                    // ✅ BOTÃO DE CANCELAR (11ª coluna)
                     const estaCancelado = statusReal.toLowerCase() === 'cancelado';
                     const btnCancelar = estaCancelado
                         ? `<button disabled class="px-2 py-1 rounded text-[10px] font-bold bg-gray-100 text-gray-400 cursor-not-allowed" title="Pedido já cancelado">🚫 Cancelado</button>`
                         : `<button onclick="cancelarPedido(${v.numeroPedido || 0})" class="px-2 py-1 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-300 hover:bg-red-200 transition" title="Cancelar pedido e devolver estoque">🚫 Cancelar</button>`;
 
+                    // ✅ Usando data-pedido em vez de data-index
                     linhas.push([
-                        // 0 - checkbox
-                        `<input type="checkbox" class="venda-checkbox w-4 h-4 text-primary rounded cursor-pointer"
-                    data-index="${index}" ${vendasSelecionadas.has(index) ? 'checked' : ''}>`,
-                        // 1 - número pedido
+                        `<input type="checkbox" class="venda-checkbox w-4 h-4 text-primary rounded cursor-pointer" data-pedido="${v.numeroPedido}" ${vendasSelecionadas.has(v.numeroPedido) ? 'checked' : ''}>`,
                         String(v.numeroPedido || 0).padStart(3, '0'),
-                        // 2 - data
                         dataFormatada,
-                        // 3 - cliente
                         v.cliente || 'Não informado',
-                        // 4 - endereço
                         v.endereco || '-',
-                        // 5 - itens
                         itensTexto.length > 50 ? itensTexto.substring(0, 50) + '...' : itensTexto,
-                        // 6 - subtotal
                         'R$ ' + (parseFloat(v.subtotal) || 0).toFixed(2).replace('.', ','),
-                        // 7 - frete
                         parseFloat(v.frete) === 0 ? 'GRÁTIS' : 'R$ ' + (parseFloat(v.frete) || 0).toFixed(2).replace('.', ','),
-                        // 8 - total
                         'R$ ' + (parseFloat(v.total) || 0).toFixed(2).replace('.', ','),
-                        // 9 - status
                         `<span class="${statusClass}">${statusReal}</span>`,
-                        // 10 - ações ✅ NOVO
                         btnCancelar
                     ]);
                 });
             }
 
-            // 3) Atualiza DataTables
             dataTableVendasInstance.clear();
             dataTableVendasInstance.rows.add(linhas);
             dataTableVendasInstance.draw(false);
 
-            // 4) Pós-render: classes + eventos
             setTimeout(() => {
                 document.querySelectorAll('#vendas-tbody tr').forEach((tr, i) => {
                     tr.classList.add('border-b', 'hover:bg-gray-50');
 
                     const cells = tr.querySelectorAll('td');
                     if (cells.length >= 11 && vendasFiltradas.length > 0) {
-                        cells[0].classList.add('text-center');                                       // checkbox
-                        cells[1].classList.add('text-xs', 'font-bold');                              // #
-                        cells[2].classList.add('text-xs');                                           // data
-                        cells[3].classList.add('text-xs', 'font-medium');                            // cliente
-                        cells[4].classList.add('text-xs', 'max-w-[150px]', 'truncate');              // endereço
+                        cells[0].classList.add('text-center');
+                        cells[1].classList.add('text-xs', 'font-bold');
+                        cells[2].classList.add('text-xs');
+                        cells[3].classList.add('text-xs', 'font-medium');
+                        cells[4].classList.add('text-xs', 'max-w-[150px]', 'truncate');
                         cells[4].setAttribute('title', vendasFiltradas[i]?.endereco || '');
-                        cells[5].classList.add('text-xs', 'max-w-[200px]', 'truncate');              // itens
-                        cells[6].classList.add('text-xs', 'text-right');                             // subtotal
-                        cells[7].classList.add('text-xs', 'text-right');                             // frete
-                        cells[8].classList.add('text-xs', 'font-bold', 'text-primary', 'text-right'); // total
-                        cells[9].classList.add('text-center');                                       // status
-                        cells[10].classList.add('text-center');                                      // ações ✅ NOVO
+                        cells[5].classList.add('text-xs', 'max-w-[200px]', 'truncate');
+                        cells[6].classList.add('text-xs', 'text-right');
+                        cells[7].classList.add('text-xs', 'text-right');
+                        cells[8].classList.add('text-xs', 'font-bold', 'text-primary', 'text-right');
+                        cells[9].classList.add('text-center');
+                        cells[10].classList.add('text-center');
                     }
                 });
 
-                // Liga eventos dos checkboxes
+                // ✅ Atualiza o evento para pegar o número do pedido
                 document.querySelectorAll('.venda-checkbox').forEach(cb => {
-                    const idx = parseInt(cb.dataset.index, 10);
+                    const numPedido = parseInt(cb.dataset.pedido, 10);
                     cb.addEventListener('change', () => {
-                        if (cb.checked) vendasSelecionadas.add(idx);
-                        else vendasSelecionadas.delete(idx);
+                        if (cb.checked) vendasSelecionadas.add(numPedido);
+                        else vendasSelecionadas.delete(numPedido);
                         atualizarCheckboxesVendas();
                         atualizarContadorSelecionados();
                     });
@@ -934,98 +920,103 @@
         }
 
         // ============================================
-        // SELEÇÃO DE PEDIDOS
+        // PDF DE PEDIDOS SELECIONADOS (CORRIGIDA)
         // ============================================
-        function toggleSelecionarTodosVendas(checked) {
-            vendasSelecionadas.clear();
-            if (checked) {
-                vendasFiltradas.forEach((v, i) => vendasSelecionadas.add(i));
-            }
-            atualizarCheckboxesVendas();
-            atualizarContadorSelecionados();
-        }
-        window.toggleSelecionarTodosVendas = toggleSelecionarTodosVendas;
+       // ============================================
+// PDF DE PEDIDOS SELECIONADOS
+// ============================================
+function gerarPDFSelecionados(event) {
+    const btn = event?.target?.closest('button');
+    const original = btn ? btn.innerHTML : '';
 
-        function toggleSelecionarVenda(index) {
-            if (vendasSelecionadas.has(index)) {
-                vendasSelecionadas.delete(index);
-            } else {
-                vendasSelecionadas.add(index);
-            }
-            atualizarCheckboxesVendas();
-            atualizarContadorSelecionados();
-        }
-        window.toggleSelecionarVenda = toggleSelecionarVenda;
+    if (vendasSelecionadas.size === 0) {
+        const resposta = confirm(
+            '⚠️ Nenhum pedido selecionado.\n\n' +
+            'Deseja gerar o PDF com TODOS os pedidos filtrados?\n\n' +
+            `(${vendasFiltradas.length} pedido${vendasFiltradas.length !== 1 ? 's' : ''})`
+        );
+        if (!resposta) return;
 
-        function atualizarCheckboxesVendas() {
-            document.querySelectorAll('.venda-checkbox').forEach(cb => {
-                const idx = parseInt(cb.dataset.index, 10);
-                cb.checked = vendasSelecionadas.has(idx);
-            });
+        // ✅ Adiciona todos usando o número do pedido
+        vendasFiltradas.forEach((v) => vendasSelecionadas.add(v.numeroPedido));
+        atualizarCheckboxesVendas();
+        atualizarContadorSelecionados();
+    }
 
-            const checkAll = document.getElementById('vendas-check-all');
-            if (checkAll) {
-                checkAll.checked = vendasSelecionadas.size > 0 && vendasSelecionadas.size === vendasFiltradas.length;
-                checkAll.indeterminate = vendasSelecionadas.size > 0 && vendasSelecionadas.size < vendasFiltradas.length;
-            }
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando...';
+    }
+
+    try {
+        // ✅ Filtra usando o número do pedido
+        const selecionados = vendasFiltradas.filter(v => vendasSelecionadas.has(v.numeroPedido));
+
+        if (selecionados.length === 0) {
+            alert('Nenhum pedido selecionado.');
+            return;
         }
 
-        function atualizarContadorSelecionados() {
-            const el = document.getElementById('vendas-selecionados-count');
-            if (el) el.textContent = vendasSelecionadas.size;
+        gerarPDFComLista(selecionados);
+    } catch (err) {
+        console.error('Erro:', err);
+        alert('Erro ao gerar PDF: ' + err.message);
+    } finally {
+        if (btn) {
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerHTML = original;
+            }, 1500);
         }
+    }
+}
+window.gerarPDFSelecionados = gerarPDFSelecionados;
+
 
         // ============================================
-        // PDF DE PEDIDOS
-        // ============================================
-        function gerarPDFSelecionados(event) {
-            const btn = event?.target?.closest('button');
-            const original = btn ? btn.innerHTML : '';
+// SELEÇÃO DE PEDIDOS
+// ============================================
+function toggleSelecionarTodosVendas(checked) {
+    vendasSelecionadas.clear();
+    if (checked) {
+        // ✅ Usa o número do pedido em vez do índice
+        vendasFiltradas.forEach((v) => vendasSelecionadas.add(v.numeroPedido));
+    }
+    atualizarCheckboxesVendas();
+    atualizarContadorSelecionados();
+}
+window.toggleSelecionarTodosVendas = toggleSelecionarTodosVendas;
 
-            if (vendasSelecionadas.size === 0) {
-                const resposta = confirm(
-                    '⚠️ Nenhum pedido selecionado.\n\n' +
-                    'Deseja gerar o PDF com TODOS os pedidos filtrados?\n\n' +
-                    `(${vendasFiltradas.length} pedido${vendasFiltradas.length !== 1 ? 's' : ''})`
-                );
-                if (!resposta) return;
+function toggleSelecionarVenda(numPedido) {
+    // ✅ Usa o número do pedido em vez do índice
+    if (vendasSelecionadas.has(numPedido)) {
+        vendasSelecionadas.delete(numPedido);
+    } else {
+        vendasSelecionadas.add(numPedido);
+    }
+    atualizarCheckboxesVendas();
+    atualizarContadorSelecionados();
+}
+window.toggleSelecionarVenda = toggleSelecionarVenda;
 
-                vendasFiltradas.forEach((v, i) => vendasSelecionadas.add(i));
-                atualizarCheckboxesVendas();
-                atualizarContadorSelecionados();
-            }
+function atualizarCheckboxesVendas() {
+    document.querySelectorAll('.venda-checkbox').forEach(cb => {
+        const numPedido = parseInt(cb.dataset.pedido, 10);
+        cb.checked = vendasSelecionadas.has(numPedido);
+    });
 
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando...';
-            }
+    const checkAll = document.getElementById('vendas-check-all');
+    if (checkAll) {
+        checkAll.checked = vendasSelecionadas.size > 0 && vendasSelecionadas.size === vendasFiltradas.length;
+        checkAll.indeterminate = vendasSelecionadas.size > 0 && vendasSelecionadas.size < vendasFiltradas.length;
+    }
+}
 
-            try {
-                const selecionados = [...vendasSelecionadas]
-                    .sort((a, b) => a - b)
-                    .map(i => vendasFiltradas[i])
-                    .filter(Boolean);
-
-                if (selecionados.length === 0) {
-                    alert('Nenhum pedido selecionado.');
-                    return;
-                }
-
-                gerarPDFComLista(selecionados);
-            } catch (err) {
-                console.error('Erro:', err);
-                alert('Erro ao gerar PDF: ' + err.message);
-            } finally {
-                if (btn) {
-                    setTimeout(() => {
-                        btn.disabled = false;
-                        btn.innerHTML = original;
-                    }, 1500);
-                }
-            }
-        }
-        window.gerarPDFSelecionados = gerarPDFSelecionados;
-
+function atualizarContadorSelecionados() {
+    const el = document.getElementById('vendas-selecionados-count');
+    if (el) el.textContent = vendasSelecionadas.size;
+}
+        
         // ============================================
         // CANCELAR PEDIDO
         // ============================================
