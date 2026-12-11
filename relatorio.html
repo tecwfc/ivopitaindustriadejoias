@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Ivo Pita - Relatório de Vendas</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+    <script>
+        (function () {
+            // 1) Se veio token pela URL (do botão do admin), injeta no sessionStorage e segue direto
+            try {
+                var params = new URLSearchParams(window.location.search);
+                var tokenUrl = params.get('t');
+                if (tokenUrl) {
+                    var authAtual = sessionStorage.getItem('ivo_auth');
+                    var user = authAtual ? JSON.parse(authAtual) : {};
+                    if (!user.token) user.token = tokenUrl;
+                    if (!user.email) user.email = 'admin';
+                    if (!user.loginAt) user.loginAt = new Date().toISOString();
+                    sessionStorage.setItem('ivo_auth', JSON.stringify(user));
+
+                    // limpa o token da URL (deixa a URL "bonita")
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                }
+            } catch (e) {
+                console.warn('Falha ao ler token da URL:', e);
+            }
+
+            // 2) Auth normal (só redireciona se NÃO houver nada no sessionStorage)
+            var auth = sessionStorage.getItem("ivo_auth");
+            if (!auth) {
+                window.location.href = "login.html";
+                return;
+            }
+            try {
+                var u = JSON.parse(auth);
+                if (!u.token) {
+                    sessionStorage.removeItem("ivo_auth");
+                    window.location.href = "login.html";
+                    return;
+                }
+            } catch (e) {
+                sessionStorage.removeItem("ivo_auth");
+                window.location.href = "login.html";
+            }
+        })();
+
+        window.getToken = function () {
+            try {
+                var auth = JSON.parse(sessionStorage.getItem("ivo_auth") || "{}");
+                return auth.token || "";
+            } catch (e) { return ""; }
+        };
+    </script>
+
+
+    <style>
+        :root {
+            --primary: #2f6b4f;
+            --primary-dark: #1f4d38;
+            --gold: #d4af37;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #f0f2f5;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        .text-primary {
+            color: var(--primary);
+        }
+
+        .bg-primary {
+            background-color: var(--primary);
+        }
+
+        .bg-primary-dark {
+            background-color: var(--primary-dark);
+        }
+
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 99999;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .filtros-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 10px;
+            background: #f8faf8;
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .filtros-container label {
+            font-size: 10px;
+            font-weight: 700;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: block;
+            margin-bottom: 3px;
+        }
+
+        .filtros-container input,
+        .filtros-container select {
+            width: 100%;
+            padding: 6px 10px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 12px;
+            outline: none;
+            background: white;
+        }
+
+        .filtros-container input:focus,
+        .filtros-container select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(47, 107, 79, 0.15);
+        }
+
+        .filtros-actions {
+            display: flex;
+            gap: 6px;
+            align-items: flex-end;
+        }
+
+        .filtros-actions button {
+            padding: 6px 16px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .btn-filtrar {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-filtrar:hover {
+            background: var(--primary-dark);
+        }
+
+        .btn-limpar {
+            background: #e5e7eb;
+            color: #4b5563;
+        }
+
+        .btn-limpar:hover {
+            background: #d1d5db;
+        }
+
+        .vendas-table th {
+            background: #f0f5f1 !important;
+            color: var(--primary) !important;
+            font-size: 10px !important;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .status-pago {
+            color: #16a34a;
+            background: #dcfce7;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .status-pendente {
+            color: #ca8a04;
+            background: #fef9c3;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        .status-cancelado {
+            color: #dc2626;
+            background: #fee2e2;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-block;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 10px;
+        }
+
+        /* DataTables - botão de busca no topo */
+        .dataTables_wrapper .dataTables_filter input {
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            border: 1px solid #e5e7eb;
+            outline: none;
+            width: 100% !important;
+            max-width: 280px;
+        }
+
+        .dataTables_wrapper .dataTables_filter input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(47, 107, 79, 0.2);
+        }
+
+        .dataTables_wrapper .dataTables_length select {
+            border-radius: 0.5rem;
+            padding: 0.35rem 0.5rem;
+            border: 1px solid #e5e7eb;
+            outline: none;
+        }
+
+        @media (max-width: 639px) {
+            .filtros-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="text-center">
+            <i class="fas fa-spinner fa-spin text-4xl text-primary mb-3"></i>
+            <p class="text-sm font-bold text-primary">Carregando...</p>
+        </div>
+    </div>
+
+    <!-- NAV -->
+    <nav class="bg-white shadow-md px-4 py-3 flex justify-between items-center sticky top-0 z-50 border-b">
+        <div class="flex items-center gap-2 min-w-0">
+            <a href="admin.html"
+                class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-lg transition text-xs font-medium flex items-center gap-1">
+                <i class="fas fa-arrow-left"></i>
+                <span class="hidden sm:inline">Voltar ao Admin</span>
+            </a>
+            <div class="min-w-0 ml-1">
+                <h1 class="text-base sm:text-lg font-bold text-gray-800 truncate">
+                    <i class="fas fa-chart-line text-primary mr-1"></i>
+                    Relatório de <span class="text-primary">Vendas</span>
+                </h1>
+                <span class="text-[10px] text-gray-400 hidden sm:inline">Painel Administrativo</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-shrink-0">
+            <a href="index.html" target="_blank"
+                class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg transition text-xs font-medium flex items-center gap-1">
+                <i class="fas fa-globe"></i>
+                <span class="hidden sm:inline">Ver Site</span>
+            </a>
+            <button onclick="logout()"
+                class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg transition text-xs font-medium flex items-center gap-1">
+                <i class="fas fa-sign-out-alt"></i>
+                <span class="hidden sm:inline">Sair</span>
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-[1600px] mx-auto p-4 space-y-4">
+
+        <!-- FILTROS -->
+        <div class="bg-white rounded-2xl shadow-sm border p-4">
+            <div class="flex items-center gap-2 mb-3">
+                <i class="fas fa-filter text-primary"></i>
+                <h2 class="font-bold text-gray-800 text-sm">Filtros</h2>
+            </div>
+            <div class="filtros-container">
+                <div><label>Data Início</label><input type="date" id="filtro-data-inicio"></div>
+                <div><label>Data Fim</label><input type="date" id="filtro-data-fim"></div>
+                <div><label>Mês / Ano</label><input type="month" id="filtro-mes"></div>
+                <div>
+                    <label>Cliente</label>
+                    <select id="filtro-cliente">
+                        <option value="">Todos os clientes</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Status</label>
+                    <select id="filtro-status">
+                        <option value="">Todos</option>
+                        <option value="Pago">Pago</option>
+                        <option value="Pendente">Pendente</option>
+                        <option value="Cancelado">Cancelado</option>
+                    </select>
+                </div>
+                <div class="filtros-actions">
+                    <button onclick="aplicarFiltros()" class="btn-filtrar">
+                        <i class="fas fa-filter mr-1"></i> Filtrar
+                    </button>
+                    <button onclick="limparFiltros()" class="btn-limpar">
+                        <i class="fas fa-undo mr-1"></i> Limpar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTÕES DE AÇÃO -->
+        <div class="bg-white rounded-2xl shadow-sm border p-3 flex flex-wrap gap-2">
+            <button onclick="carregarVendasAdmin(event)"
+                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-bold text-xs shadow transition flex items-center gap-2">
+                <i class="fas fa-sync-alt"></i> Atualizar
+            </button>
+            <button onclick="gerarPDFPedidos(event)"
+                class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl font-bold text-xs shadow transition flex items-center gap-2">
+                <i class="fas fa-file-invoice"></i> PDF de Pedidos
+            </button>
+            <button onclick="gerarPDFSelecionados(event)"
+            style="background-color: #ea580c; color: white; padding: 8px 16px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);"
+            onmouseover="this.style.backgroundColor='#c2410c'" 
+            onmouseout="this.style.backgroundColor='#ea580c'">
+            <i class="fas fa-check-square" style="font-size: 14px;"></i> 
+            <span>PDF Selecionados (<span id="vendas-selecionados-count" style="font-weight: 800;">0</span>)</span>
+        </button>
+        </div>
+
+        <!-- CARDS RESUMO -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div class="bg-green-50 p-4 rounded-xl border border-green-100">
+                <p class="text-lg sm:text-xl font-bold text-green-600" id="vendas-total">R$ 0,00</p>
+                <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wide">Total Vendas</p>
+            </div>
+            <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                <p class="text-lg sm:text-xl font-bold text-blue-600" id="vendas-pedidos">0</p>
+                <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wide">Pedidos</p>
+            </div>
+            <div class="bg-yellow-50 p-4 rounded-xl border border-yellow-100">
+                <p class="text-lg sm:text-xl font-bold text-yellow-600" id="vendas-pendentes">0</p>
+                <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wide">Pendentes</p>
+            </div>
+            <div class="bg-purple-50 p-4 rounded-xl border border-purple-100">
+                <p class="text-lg sm:text-xl font-bold text-purple-600" id="vendas-ticket">R$ 0,00</p>
+                <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wide">Ticket Médio</p>
+            </div>
+        </div>
+
+        <!-- TABELA -->
+        <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
+            <div class="p-3 border-b bg-gray-50/50 flex justify-between items-center flex-wrap gap-2">
+                <h2 class="text-base font-bold text-gray-800">
+                    <i class="fas fa-list text-primary mr-2"></i>Lista de Pedidos
+                </h2>
+                <span class="text-xs text-gray-400" id="vendas-count">0 registros</span>
+            </div>
+
+            <div class="p-2 overflow-x-auto">
+                <table class="w-full text-xs vendas-table" id="vendasTable">
+                    <thead>
+                        <tr>
+                            <!-- 0: checkbox "selecionar todos" -->
+                            <th class="text-center py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider"
+                                style="width: 36px;">
+                                <input type="checkbox" id="vendas-check-all"
+                                    onchange="toggleSelecionarTodosVendas(this.checked)"
+                                    class="w-4 h-4 text-primary rounded cursor-pointer" title="Selecionar todos">
+                            </th>
+
+                            <!-- 1: número do pedido -->
+                            <th class="text-left py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                #</th>
+
+                            <!-- 2: data -->
+                            <th class="text-left py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Data</th>
+
+                            <!-- 3: cliente -->
+                            <th class="text-left py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Cliente</th>
+
+                            <!-- 4: endereço -->
+                            <th class="text-left py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Endereço</th>
+
+                            <!-- 5: itens -->
+                            <th class="text-left py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Itens</th>
+
+                            <!-- 6: subtotal -->
+                            <th
+                                class="text-right py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Subtotal</th>
+
+                            <!-- 7: frete -->
+                            <th
+                                class="text-right py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Frete</th>
+
+                            <!-- 8: total -->
+                            <th
+                                class="text-right py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Total</th>
+
+                            <!-- 9: status -->
+                            <th
+                                class="text-center py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider">
+                                Status</th>
+
+                            <!-- 10: ações ← NOVO -->
+                            <th class="text-center py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider"
+                             style="width: 90px;">Ações</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="vendas-tbody">
+                        <tr>
+                            <td colspan="11" class="text-center py-6 text-gray-400 text-sm">
+                                <i class="fas fa-inbox text-2xl block mb-2"></i>
+                                Carregando pedidos...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // ============================================
+        // CONFIGURAÇÕES
+        // ============================================
+        const ESTOQUE_API_URL = "https://script.google.com/macros/s/AKfycbwtdqgkfRH8mXRFRCfSTYSkmvXWtp0xAmdW6Qd_j8hCCrPl5ynOMeyolSCzvtoON1yyWQ/exec";
+
+        let vendas = [];
+        let vendasFiltradas = [];
+        let dataTableVendasInstance = null;
+        let vendasSelecionadas = new Set();
+
+        // ============================================
+        // HELPERS
+        // ============================================
+        function formatarData(dataISO) {
+            if (!dataISO) return '-';
+            try {
+                const d = new Date(dataISO);
+                return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            } catch (e) { return dataISO; }
+        }
+
+        function formatarItens(itens) {
+            if (!itens) return '-';
+            if (typeof itens === 'string') {
+                try {
+                    const itensObj = JSON.parse(itens);
+                    if (Array.isArray(itensObj) && itensObj.length > 0) {
+                        return itensObj.map(item => `${item.quantidade || 1}x ${item.nome || 'Produto'}${item.referencia ? ` (Ref: ${item.referencia})` : ''}`).join(' | ');
+                    }
+                    return itens;
+                } catch (e) { return itens; }
+            }
+            if (Array.isArray(itens) && itens.length > 0) {
+                return itens.map(item => `${item.quantidade || 1}x ${item.nome || 'Produto'}${item.referencia ? ` (Ref: ${item.referencia})` : ''}`).join(' | ');
+            }
+            return itens || '-';
+        }
+
+        function extrairItens(venda) {
+            try {
+                var itensTexto = venda.itens || venda.itensTexto || venda.produtos || venda.items || venda.itensJson || '';
+                var subtotal = parseFloat(venda.subtotal) || 0;
+
+                if (Array.isArray(venda.itens)) return venda.itens;
+                if (Array.isArray(itensTexto)) return itensTexto;
+                if (!itensTexto || (typeof itensTexto === 'string' && itensTexto.trim() === '')) return [];
+
+                if (typeof itensTexto === 'string') {
+                    try {
+                        var parsed = JSON.parse(itensTexto);
+                        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                    } catch (e) { }
+                }
+
+                if (typeof itensTexto === 'object') {
+                    var entries = Object.values(itensTexto);
+                    if (entries.length > 0) return entries;
+                }
+
+                var itens = [];
+                var partes = String(itensTexto).split(/\s*\|\s*/);
+                var totalItens = 0;
+                var itensExtracao = [];
+
+                for (var i = 0; i < partes.length; i++) {
+                    var parte = partes[i].trim();
+                    if (!parte) continue;
+
+                    var refMatch = parte.match(/\(Ref:\s*([^)]+)\)/);
+                    var referencia = refMatch ? refMatch[1].trim() : '';
+                    var textoLimpo = parte.replace(/\(Ref:\s*[^)]+\)/, '').trim();
+
+                    var qtdMatch = textoLimpo.match(/^(\d+)x\s*/);
+                    var quantidade = qtdMatch ? parseInt(qtdMatch[1]) : 1;
+
+                    var nome = textoLimpo.replace(/^\d+x\s*/, '').trim();
+
+                    var preco = 0;
+                    var precoMatch = nome.match(/R\$\s*([\d.,]+)/);
+                    if (precoMatch) {
+                        preco = parseFloat(precoMatch[1].replace(/\./g, '').replace(',', '.'));
+                        nome = nome.replace(/R\$\s*[\d.,]+\s*/, '').trim();
+                    }
+
+                    if (nome) {
+                        itensExtracao.push({ nome, referencia, quantidade: quantidade || 1, preco });
+                        totalItens += quantidade || 1;
+                    }
+                }
+
+                if (totalItens > 0 && itensExtracao.length > 0) {
+                    var precoPorItem = subtotal / totalItens;
+                    for (var j = 0; j < itensExtracao.length; j++) {
+                        if (itensExtracao[j].preco === 0) itensExtracao[j].preco = precoPorItem;
+                    }
+                }
+
+                return itensExtracao;
+            } catch (e) {
+                console.error('Erro ao extrair itens:', e);
+                return [];
+            }
+        }
+
+        // ============================================
+        // API
+        // ============================================
+        function chamarAPI(tipo, dados) {
+            return new Promise((resolve, reject) => {
+                try {
+                    const callbackName = 'jsonp_callback_' + Date.now();
+                    const token = window.getToken();
+
+                    if (!token) {
+                        reject(new Error('Sessão expirada. Faça login novamente.'));
+                        return;
+                    }
+
+                    window[callbackName] = function (data) {
+                        delete window[callbackName];
+                        if (script.parentNode) script.parentNode.removeChild(script);
+
+                        if (data && data.error && String(data.error).toLowerCase().includes('autorizado')) {
+                            alert('Sessão expirada. Faça login novamente.');
+                            sessionStorage.removeItem("ivo_auth");
+                            window.location.href = "login.html";
+                            return;
+                        }
+
+                        resolve(data);
+                    };
+
+                    let params = `modo=admin&token=${encodeURIComponent(token)}&tipo=${tipo}`;
+
+                    if (tipo === 'ativar_manutencao' || tipo === 'status_manutencao') {
+                        params = `modo=publico&tipo=${tipo}`;
+                    }
+
+                    // ✅ CORREÇÃO AQUI: Envia o numeroPedido para o backend
+                    if (tipo === 'cancelar_pedido') {
+                        params += `&numeroPedido=${encodeURIComponent(dados.numeroPedido || '')}`;
+                    }
+
+                    const script = document.createElement('script');
+                    script.src = `${ESTOQUE_API_URL}?${params}&callback=${callbackName}`;
+
+                    script.onerror = function () {
+                        delete window[callbackName];
+                        if (script.parentNode) script.parentNode.removeChild(script);
+                        reject(new Error('Erro na requisição JSONP'));
+                    };
+
+                    const timeoutId = setTimeout(() => {
+                        if (window[callbackName]) {
+                            delete window[callbackName];
+                            if (script.parentNode) script.parentNode.removeChild(script);
+                            reject(new Error('Timeout na requisição'));
+                        }
+                    }, 15000);
+
+                    const originalCallback = window[callbackName];
+                    window[callbackName] = function (data) {
+                        clearTimeout(timeoutId);
+                        originalCallback(data);
+                    };
+
+                    document.body.appendChild(script);
+                } catch (error) { reject(error); }
+            });
+        }
+
+        // ============================================
+        // SHOW TOAST
+        // ============================================
+        function showToast(message, type) {
+            var toast = document.getElementById('toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'toast';
+                toast.style.cssText = 'position:fixed;bottom:30px;right:30px;padding:16px 24px;border-radius:12px;color:white;font-weight:600;z-index:99999;transform:translateY(100px);opacity:0;transition:all 0.4s ease;box-shadow:0 8px 24px rgba(0,0,0,0.2);';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = message;
+            toast.style.background = type === 'error' ? '#dc2626' : '#16a34a';
+            toast.style.transform = 'translateY(0)';
+            toast.style.opacity = '1';
+            setTimeout(() => {
+                toast.style.transform = 'translateY(100px)';
+                toast.style.opacity = '0';
+            }, 4000);
+        }
+
+        // ============================================
+        // LOGOUT
+        // ============================================
+        function logout() {
+            if (confirm("Deseja realmente sair?")) {
+                try {
+                    const token = window.getToken();
+                    if (token) {
+                        chamarAPI('logout', {}).catch(() => { });
+                    }
+                } catch (e) { }
+                sessionStorage.removeItem("ivo_auth");
+                window.location.href = "login.html";
+            }
+        }
+        window.logout = logout;
+
+        // ============================================
+        // CARREGAR VENDAS
+        // ============================================
+        async function carregarVendasAdmin(event) {
+            const btn = event?.target?.closest('button');
+            const original = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Atualizando...';
+            }
+
+            document.getElementById('loading-overlay').classList.add('active');
+
+            try {
+                const data = await chamarAPI('listar_vendas');
+                if (data.error) throw new Error(data.error);
+                vendas = data.vendas || [];
+                vendas.sort((a, b) => new Date(b.data) - new Date(a.data));
+
+                const clientesSelect = document.getElementById('filtro-cliente');
+                const clientesUnicos = [...new Set(vendas.map(v => v.cliente).filter(c => c))];
+                clientesSelect.innerHTML = '<option value="">Todos os clientes</option>';
+                clientesUnicos.forEach(cliente => {
+                    const option = document.createElement('option');
+                    option.value = cliente;
+                    option.textContent = cliente;
+                    clientesSelect.appendChild(option);
+                });
+
+                aplicarFiltros();
+            } catch (error) {
+                console.error("❌ Erro ao carregar vendas:", error);
+                const tb = document.getElementById('vendas-tbody');
+                if (tb) {
+                    tb.innerHTML = `
+                        <tr>
+                            <td colspan="10" class="text-center py-6 text-red-500 text-sm">
+                                <i class="fas fa-exclamation-triangle text-2xl block mb-2"></i>
+                                Erro ao carregar vendas: ${error.message}
+                                <br>
+                                <button onclick="carregarVendasAdmin(event)" class="mt-2 bg-primary text-white px-4 py-2 rounded-lg text-xs font-bold">
+                                    <i class="fas fa-sync-alt mr-1"></i> Tentar novamente
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }
+            } finally {
+                document.getElementById('loading-overlay').classList.remove('active');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = original;
+                }
+            }
+        }
+        window.carregarVendasAdmin = carregarVendasAdmin;
+
+        // ============================================
+        // FILTROS
+        // ============================================
+        function aplicarFiltros() {
+            const dataInicio = document.getElementById('filtro-data-inicio').value;
+            const dataFim = document.getElementById('filtro-data-fim').value;
+            const mes = document.getElementById('filtro-mes').value;
+            const cliente = document.getElementById('filtro-cliente').value;
+            const status = document.getElementById('filtro-status').value;
+
+            console.log('🔎 Filtros:', { dataInicio, dataFim, mes, cliente, status });
+
+            // Helper: converte qualquer data para YYYY-MM-DD
+            function toISODate(valor) {
+                if (!valor) return '';
+                try {
+                    const d = new Date(valor);
+                    if (isNaN(d.getTime())) return '';
+                    return d.toISOString().split('T')[0];
+                } catch (e) { return ''; }
+            }
+
+            // Helper: normaliza string para comparação (trim + lowercase)
+            function norm(s) {
+                return String(s || '').trim().toLowerCase();
+            }
+
+            vendasFiltradas = vendas.filter(v => {
+                let incluir = true;
+
+                const isoData = toISODate(v.data);
+
+                // Data início
+                if (dataInicio && incluir) {
+                    if (!isoData || isoData < dataInicio) incluir = false;
+                }
+
+                // Data fim
+                if (dataFim && incluir) {
+                    if (!isoData || isoData > dataFim) incluir = false;
+                }
+
+                // Mês (YYYY-MM)
+                if (mes && incluir) {
+                    if (!isoData || isoData.substring(0, 7) !== mes) incluir = false;
+                }
+
+                // Cliente (case-insensitive)
+                if (cliente && incluir) {
+                    if (norm(v.cliente) !== norm(cliente)) incluir = false;
+                }
+
+                // Status (case-insensitive)
+                if (status && incluir) {
+                    if (norm(v.status) !== norm(status)) incluir = false;
+                }
+
+                return incluir;
+            });
+
+            console.log('✅ Filtradas:', vendasFiltradas.length, '/', vendas.length);
+
+            renderizarTabelaVendas();
+            atualizarResumoVendas();
+        }
+
+        function limparFiltros() {
+            ['filtro-data-inicio', 'filtro-data-fim', 'filtro-mes', 'filtro-cliente', 'filtro-status'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            aplicarFiltros();
+        }
+        window.limparFiltros = limparFiltros;
+
+
+        function atualizarResumoVendas() {
+            const totalVendas = vendasFiltradas.reduce((s, v) => s + (parseFloat(v.total) || 0), 0);
+            const totalPedidos = vendasFiltradas.length;
+            const pendentes = vendasFiltradas.filter(v => v.status === 'Pendente').length;
+            const ticketMedio = totalPedidos > 0 ? totalVendas / totalPedidos : 0;
+
+            document.getElementById('vendas-total').innerText = `R$ ${totalVendas.toFixed(2).replace('.', ',')}`;
+            document.getElementById('vendas-pedidos').innerText = totalPedidos;
+            document.getElementById('vendas-pendentes').innerText = pendentes;
+            document.getElementById('vendas-ticket').innerText = `R$ ${ticketMedio.toFixed(2).replace('.', ',')}`;
+            document.getElementById('vendas-count').innerText = `${totalPedidos} registros`;
+        }
+
+        // ============================================
+        // RENDERIZAR TABELA
+        // ============================================
+        function renderizarTabelaVendas() {
+            const tbody = document.getElementById('vendas-tbody');
+            if (!tbody) return;
+
+            vendasSelecionadas.clear();
+            atualizarContadorSelecionados();
+
+            // 1) Inicializa DataTables se ainda não foi
+            if (!$.fn.DataTable.isDataTable('#vendasTable')) {
+                tbody.innerHTML = '';
+                dataTableVendasInstance = $('#vendasTable').DataTable({
+                    responsive: true,
+                    pageLength: 25,
+                    order: [[0, 'desc']],
+                    language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json' },
+                    columnDefs: [
+                        { responsivePriority: 1, targets: [0, 1, 2, 7, 8] },
+                        { responsivePriority: 2, targets: [3, 4, 5, 6] },
+                        { orderable: false, targets: [0] }
+                    ],
+                    autoWidth: false
+                });
+            }
+
+            // 2) Monta as linhas
+            const linhas = [];
+
+            if (vendasFiltradas.length === 0) {
+                // ⚠️ ATENÇÃO: colspan 11 agora (era 10)
+                linhas.push([
+                    '<div class="text-center py-6 text-gray-400 text-sm" colspan="11"><i class="fas fa-inbox text-2xl block mb-2"></i>Nenhum pedido encontrado com os filtros aplicados</div>'
+                ]);
+            } else {
+                vendasFiltradas.forEach((v, index) => {
+                    const statusReal = v.status || 'Pago';
+                    const statusClass = statusReal === 'Pago' ? 'status-pago'
+                        : (statusReal === 'Pendente' ? 'status-pendente' : 'status-cancelado');
+
+                    const dataFormatada = formatarData(v.data);
+                    const itensTexto = formatarItens(v.itens);
+
+                    // ✅ BOTÃO DE CANCELAR (11ª coluna)
+                    const estaCancelado = statusReal.toLowerCase() === 'cancelado';
+                    const btnCancelar = estaCancelado
+                        ? `<button disabled class="px-2 py-1 rounded text-[10px] font-bold bg-gray-100 text-gray-400 cursor-not-allowed" title="Pedido já cancelado">🚫 Cancelado</button>`
+                        : `<button onclick="cancelarPedido(${v.numeroPedido || 0})" class="px-2 py-1 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-300 hover:bg-red-200 transition" title="Cancelar pedido e devolver estoque">🚫 Cancelar</button>`;
+
+                    linhas.push([
+                        // 0 - checkbox
+                        `<input type="checkbox" class="venda-checkbox w-4 h-4 text-primary rounded cursor-pointer"
+                    data-index="${index}" ${vendasSelecionadas.has(index) ? 'checked' : ''}>`,
+                        // 1 - número pedido
+                        String(v.numeroPedido || 0).padStart(3, '0'),
+                        // 2 - data
+                        dataFormatada,
+                        // 3 - cliente
+                        v.cliente || 'Não informado',
+                        // 4 - endereço
+                        v.endereco || '-',
+                        // 5 - itens
+                        itensTexto.length > 50 ? itensTexto.substring(0, 50) + '...' : itensTexto,
+                        // 6 - subtotal
+                        'R$ ' + (parseFloat(v.subtotal) || 0).toFixed(2).replace('.', ','),
+                        // 7 - frete
+                        parseFloat(v.frete) === 0 ? 'GRÁTIS' : 'R$ ' + (parseFloat(v.frete) || 0).toFixed(2).replace('.', ','),
+                        // 8 - total
+                        'R$ ' + (parseFloat(v.total) || 0).toFixed(2).replace('.', ','),
+                        // 9 - status
+                        `<span class="${statusClass}">${statusReal}</span>`,
+                        // 10 - ações ✅ NOVO
+                        btnCancelar
+                    ]);
+                });
+            }
+
+            // 3) Atualiza DataTables
+            dataTableVendasInstance.clear();
+            dataTableVendasInstance.rows.add(linhas);
+            dataTableVendasInstance.draw(false);
+
+            // 4) Pós-render: classes + eventos
+            setTimeout(() => {
+                document.querySelectorAll('#vendas-tbody tr').forEach((tr, i) => {
+                    tr.classList.add('border-b', 'hover:bg-gray-50');
+
+                    const cells = tr.querySelectorAll('td');
+                    if (cells.length >= 11 && vendasFiltradas.length > 0) {
+                        cells[0].classList.add('text-center');                                       // checkbox
+                        cells[1].classList.add('text-xs', 'font-bold');                              // #
+                        cells[2].classList.add('text-xs');                                           // data
+                        cells[3].classList.add('text-xs', 'font-medium');                            // cliente
+                        cells[4].classList.add('text-xs', 'max-w-[150px]', 'truncate');              // endereço
+                        cells[4].setAttribute('title', vendasFiltradas[i]?.endereco || '');
+                        cells[5].classList.add('text-xs', 'max-w-[200px]', 'truncate');              // itens
+                        cells[6].classList.add('text-xs', 'text-right');                             // subtotal
+                        cells[7].classList.add('text-xs', 'text-right');                             // frete
+                        cells[8].classList.add('text-xs', 'font-bold', 'text-primary', 'text-right'); // total
+                        cells[9].classList.add('text-center');                                       // status
+                        cells[10].classList.add('text-center');                                      // ações ✅ NOVO
+                    }
+                });
+
+                // Liga eventos dos checkboxes
+                document.querySelectorAll('.venda-checkbox').forEach(cb => {
+                    const idx = parseInt(cb.dataset.index, 10);
+                    cb.addEventListener('change', () => {
+                        if (cb.checked) vendasSelecionadas.add(idx);
+                        else vendasSelecionadas.delete(idx);
+                        atualizarCheckboxesVendas();
+                        atualizarContadorSelecionados();
+                    });
+                });
+
+                atualizarCheckboxesVendas();
+            }, 50);
+        }
+
+        // ============================================
+        // SELEÇÃO DE PEDIDOS
+        // ============================================
+        function toggleSelecionarTodosVendas(checked) {
+            vendasSelecionadas.clear();
+            if (checked) {
+                vendasFiltradas.forEach((v, i) => vendasSelecionadas.add(i));
+            }
+            atualizarCheckboxesVendas();
+            atualizarContadorSelecionados();
+        }
+        window.toggleSelecionarTodosVendas = toggleSelecionarTodosVendas;
+
+        function toggleSelecionarVenda(index) {
+            if (vendasSelecionadas.has(index)) {
+                vendasSelecionadas.delete(index);
+            } else {
+                vendasSelecionadas.add(index);
+            }
+            atualizarCheckboxesVendas();
+            atualizarContadorSelecionados();
+        }
+        window.toggleSelecionarVenda = toggleSelecionarVenda;
+
+        function atualizarCheckboxesVendas() {
+            document.querySelectorAll('.venda-checkbox').forEach(cb => {
+                const idx = parseInt(cb.dataset.index, 10);
+                cb.checked = vendasSelecionadas.has(idx);
+            });
+
+            const checkAll = document.getElementById('vendas-check-all');
+            if (checkAll) {
+                checkAll.checked = vendasSelecionadas.size > 0 && vendasSelecionadas.size === vendasFiltradas.length;
+                checkAll.indeterminate = vendasSelecionadas.size > 0 && vendasSelecionadas.size < vendasFiltradas.length;
+            }
+        }
+
+        function atualizarContadorSelecionados() {
+            const el = document.getElementById('vendas-selecionados-count');
+            if (el) el.textContent = vendasSelecionadas.size;
+        }
+
+        // ============================================
+        // PDF DE PEDIDOS
+        // ============================================
+        function gerarPDFSelecionados(event) {
+            const btn = event?.target?.closest('button');
+            const original = btn ? btn.innerHTML : '';
+
+            if (vendasSelecionadas.size === 0) {
+                const resposta = confirm(
+                    '⚠️ Nenhum pedido selecionado.\n\n' +
+                    'Deseja gerar o PDF com TODOS os pedidos filtrados?\n\n' +
+                    `(${vendasFiltradas.length} pedido${vendasFiltradas.length !== 1 ? 's' : ''})`
+                );
+                if (!resposta) return;
+
+                vendasFiltradas.forEach((v, i) => vendasSelecionadas.add(i));
+                atualizarCheckboxesVendas();
+                atualizarContadorSelecionados();
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando...';
+            }
+
+            try {
+                const selecionados = [...vendasSelecionadas]
+                    .sort((a, b) => a - b)
+                    .map(i => vendasFiltradas[i])
+                    .filter(Boolean);
+
+                if (selecionados.length === 0) {
+                    alert('Nenhum pedido selecionado.');
+                    return;
+                }
+
+                gerarPDFComLista(selecionados);
+            } catch (err) {
+                console.error('Erro:', err);
+                alert('Erro ao gerar PDF: ' + err.message);
+            } finally {
+                if (btn) {
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.innerHTML = original;
+                    }, 1500);
+                }
+            }
+        }
+        window.gerarPDFSelecionados = gerarPDFSelecionados;
+
+        // ============================================
+        // CANCELAR PEDIDO
+        // ============================================
+        async function cancelarPedido(numeroPedido) {
+            // Confirmação 1
+            var msg = '⚠️ CANCELAR PEDIDO #' + String(numeroPedido).padStart(3, '0') + '?\n\n' +
+                'Isso vai:\n' +
+                '  • Devolver todos os itens ao estoque\n' +
+                '  • Marcar o pedido como "Cancelado"\n\n' +
+                'Essa ação NÃO pode ser desfeita. Continuar?';
+            if (!confirm(msg)) return;
+
+            // Confirmação 2 (mais séria)
+            var msg2 = '🔴 Tem CERTEZA ABSOLUTA?\n\n' +
+                'O estoque dos produtos será reposto automaticamente.\n\n' +
+                'Clique em OK para confirmar o cancelamento do pedido #' + String(numeroPedido).padStart(3, '0') + '.';
+            if (!confirm(msg2)) return;
+
+            // Bloqueia a UI
+            document.getElementById('loading-overlay').classList.add('active');
+
+            try {
+                const result = await chamarAPI('cancelar_pedido', { numeroPedido: numeroPedido });
+
+                if (result && result.success) {
+                    // Monta mensagem de sucesso com resumo
+                    var detalhes = '';
+                    if (result.devolvidos && result.devolvidos.length > 0) {
+                        detalhes = '\n\nDevolvidos ao estoque:\n' +
+                            result.devolvidos.map(d => `  • ${d.qtd}x ${d.nome} (Ref: ${d.ref})`).join('\n');
+                    }
+                    if (result.ignorados && result.ignorados.length > 0) {
+                        detalhes += '\n\n⚠️ Ignorados (produto não encontrado):\n' +
+                            result.ignorados.map(i => `  • ${i.nome}${i.ref ? ' (Ref: ' + i.ref + ')' : ''}`).join('\n');
+                    }
+
+                    alert('✅ Pedido cancelado com sucesso!' + detalhes);
+                    showToast('✅ Pedido #' + String(numeroPedido).padStart(3, '0') + ' cancelado', 'success');
+
+                    // Recarrega a lista
+                    await carregarVendasAdmin();
+                } else {
+                    alert('❌ Erro ao cancelar:\n\n' + (result?.error || 'Erro desconhecido'));
+                }
+            } catch (err) {
+                console.error('Erro ao cancelar pedido:', err);
+                alert('❌ Erro de conexão:\n\n' + err.message);
+            } finally {
+                document.getElementById('loading-overlay').classList.remove('active');
+            }
+        }
+        window.cancelarPedido = cancelarPedido;
+
+
+        function gerarPDFPedidos(event) {
+            const btn = event?.target?.closest('button');
+            const original = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando...';
+            }
+            try {
+                const dados = vendasFiltradas.length > 0 ? vendasFiltradas : vendas;
+                gerarPDFComLista(dados);
+            } finally {
+                if (btn) {
+                    setTimeout(() => {
+                        btn.disabled = false;
+                        btn.innerHTML = original;
+                    }, 1500);
+                }
+            }
+        }
+        window.gerarPDFPedidos = gerarPDFPedidos;
+
+        function gerarPDFComLista(dados) {
+            if (!dados || dados.length === 0) {
+                alert('⚠️ Não há dados para gerar o PDF!');
+                return;
+            }
+
+            const printWindow = window.open('', '_blank', 'width=900,height=700');
+            if (!printWindow) {
+                alert('⚠️ O navegador bloqueou a janela. Permita popups para este site e tente novamente.');
+                return;
+            }
+
+            const totalVendas = dados.reduce((s, v) => s + (parseFloat(v.total) || 0), 0);
+            const totalPedidos = dados.length;
+            const ticketMedio = totalPedidos > 0 ? totalVendas / totalPedidos : 0;
+            const pendentes = dados.filter(v => v.status === 'Pendente').length;
+            const pagos = dados.filter(v => v.status === 'Pago').length;
+
+            let blocosPedido = '';
+
+            dados.forEach((v, idx) => {
+                const itens = extrairItens(v);
+                const subtotalPedido = parseFloat(v.subtotal) || 0;
+                const fretePedido = parseFloat(v.frete) || 0;
+                const totalPedido = parseFloat(v.total) || 0;
+                const statusReal = v.status || 'Pago';
+
+                let linhasItens = '';
+                if (itens.length === 0) {
+                    linhasItens = `
+                        <tr>
+                            <td colspan="6" style="padding: 12px; text-align: center; color: #000000; font-size: 13px; border-bottom: 1px solid #000000;">
+                                Sem itens detalhados
+                            </td>
+                        </tr>`;
+                } else {
+                    itens.forEach((item, i) => {
+                        const precoUnit = parseFloat(item.preco) || 0;
+                        const qtd = parseInt(item.quantidade) || 1;
+                        const totalItem = precoUnit * qtd;
+
+                        let nomeItem = item.nome || 'Produto';
+                        let corItem = '—';
+
+                        if (nomeItem.includes(' - ')) {
+                            const partes = nomeItem.split(' - ');
+                            corItem = partes.pop().replace(/[\(\)]/g, '').replace(/cada/gi, '').replace(/R\$\s*[\d.,]+/gi, '').trim();
+                            nomeItem = partes.join(' - ').trim();
+                        }
+
+                        linhasItens += `
+                            <tr>
+                                <td style="padding: 10px 6px; text-align: center; font-size: 12px; color: #000000; border-bottom: 1px solid #000000; vertical-align: middle;">
+                                    ${String(i + 1).padStart(2, '0')}
+                                </td>
+                                <td style="padding: 10px 6px; border-bottom: 1px solid #000000; vertical-align: middle;">
+                                    <div style="font-size: 13px; font-weight: 700; color: #000000; line-height: 1.4;">
+                                        ${nomeItem}
+                                    </div>
+                                    ${item.referencia
+                                ? `<div style="font-size: 14px; color: #000000; font-weight: 800; margin-top: 4px; letter-spacing: 0.03em;">REF. ${item.referencia}</div>`
+                                : ''}
+                                </td>
+                                <td style="padding: 10px 6px; text-align: center; font-size: 12px; color: #000000; font-weight: 600; border-bottom: 1px solid #000000; vertical-align: middle;">
+                                    ${corItem}
+                                </td>
+                                <td style="padding: 10px 6px; text-align: center; font-size: 12px; color: #000000; font-weight: 600; border-bottom: 1px solid #000000; vertical-align: middle;">
+                                    ${qtd}
+                                </td>
+                                <td style="padding: 10px 6px; text-align: right; font-size: 12px; color: #000000; border-bottom: 1px solid #000000; vertical-align: middle;">
+                                    R$ ${precoUnit.toFixed(2).replace('.', ',')}
+                                </td>
+                                <td style="padding: 10px 6px; text-align: right; font-size: 12px; font-weight: 700; color: #000000; border-bottom: 1px solid #000000; vertical-align: middle;">
+                                    R$ ${totalItem.toFixed(2).replace('.', ',')}
+                                </td>
+                            </tr>`;
+                    });
+                }
+
+                const totalItensPedido = itens.reduce((s, it) => s + (parseInt(it.quantidade) || 1), 0);
+
+                blocosPedido += `
+                    <div style="page-break-after: always; padding: 10mm 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 12px; border-bottom: 2px solid #000000; margin-bottom: 16px;">
+                            <div>
+                                <div style="font-size: 26px; font-weight: 800; color: #000000; letter-spacing: 0.02em; line-height: 1;">IVO PITA</div>
+                                <div style="font-size: 10px; font-weight: 700; color: #000000; letter-spacing: 0.25em; text-transform: uppercase; margin-top: 4px;">Indústria de Joias</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div style="font-size: 16px; font-weight: 800; color: #000000; text-transform: uppercase; letter-spacing: 0.08em;">
+                                    Ped. ${String(v.numeroPedido || 0).padStart(3, '0')}
+                                </div>
+                                <div style="font-size: 12px; color: #000000; margin-top: 4px;">${formatarData(v.data)}</div>
+                                <div style="font-size: 11px; color: #000000; margin-top: 3px; font-weight: 600;">Status: ${statusReal}</div>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px;">
+                            <div>
+                                <div style="font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 5px;">Cliente</div>
+                                <div style="font-size: 14px; font-weight: 700; color: #000000; line-height: 1.4;">${v.cliente || 'Não informado'}</div>
+                            </div>
+                            <div>
+                                <div style="font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; letter-spacing: 0.15em; margin-bottom: 5px;">Endereço de Entrega</div>
+                                <div style="font-size: 12px; color: #000000; line-height: 1.5;">${v.endereco || 'Não informado'}</div>
+                            </div>
+                        </div>
+
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 18px;">
+                            <thead>
+                                <tr style="border-bottom: 2px solid #000000; background: #f2f2f2;">
+                                    <th style="padding: 10px 6px; font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; text-align: center; width: 35px; border-bottom: 2px solid #000000;">Item</th>
+                                    <th style="padding: 10px 6px; font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; text-align: left; border-bottom: 2px solid #000000;">Descrição</th>
+                                    <th style="padding: 10px 6px; font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; text-align: center; width: 70px; border-bottom: 2px solid #000000;">Cor</th>
+                                    <th style="padding: 10px 6px; font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; text-align: center; width: 45px; border-bottom: 2px solid #000000;">Qtd</th>
+                                    <th style="padding: 10px 6px; font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; text-align: right; width: 85px; border-bottom: 2px solid #000000;">Valor Unit.</th>
+                                    <th style="padding: 10px 6px; font-size: 10px; font-weight: 800; color: #000000; text-transform: uppercase; text-align: right; width: 95px; border-bottom: 2px solid #000000;">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>${linhasItens}</tbody>
+                        </table>
+
+                        <div style="display: flex; justify-content: flex-end; margin-bottom: 16px;">
+                            <div style="width: 300px; border-top: 2px solid #000000; padding-top: 12px;">
+                                <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; color: #000000;">
+                                    <span>Subtotal (${totalItensPedido} ${totalItensPedido === 1 ? 'item' : 'itens'})</span>
+                                    <span style="color: #000000; font-weight: 700;">R$ ${subtotalPedido.toFixed(2).replace('.', ',')}</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; padding: 6px 0; font-size: 12px; color: #000000;">
+                                    <span>Frete</span>
+                                    <span style="color: #000000; font-weight: 700;">
+                                        ${fretePedido === 0 ? 'GRÁTIS' : 'R$ ' + fretePedido.toFixed(2).replace('.', ',')}
+                                    </span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 0 6px; border-top: 2px solid #000000; margin-top: 8px;">
+                                    <span style="font-size: 13px; font-weight: 800; color: #000000; text-transform: uppercase; letter-spacing: 0.1em;">Total</span>
+                                    <span style="font-size: 20px; font-weight: 800; color: #000000; letter-spacing: -0.02em;">R$ ${totalPedido.toFixed(2).replace('.', ',')}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Pedidos - Ivo Pita</title>
+            <style>
+                @page { size: A4; margin: 12mm; }
+                * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                body { font-family: Arial, sans-serif; margin: 0; padding: 0; color: #000000; background: #ffffff; }
+                @media print {
+                    body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    .no-print { display: none !important; }
+                }
+                @media screen {
+                    body { background: #f0f2f5; padding: 20px; }
+                    .pagina { background: #ffffff; max-width: 210mm; margin: 0 auto 20px; padding: 12mm; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+                }
+            </style>
+            </head><body>
+            <div class="pagina">${blocosPedido}</div>
+            <div class="no-print" style="max-width: 210mm; margin: 0 auto; text-align: center; padding: 16px; background: #f0f7f2; border-radius: 12px;">
+                <p style="font-size: 13px; color: #1f4d38; margin: 0 0 12px 0; font-weight: 700;">
+                    📄 Para salvar como PDF: escolha <strong>"Salvar como PDF"</strong> na janela de impressão
+                </p>
+                <button onclick="window.print()" style="background: #2f6b4f; color: white; border: none; padding: 12px 28px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(47,107,79,0.3);">
+                    🖨️ Imprimir / Salvar PDF
+                </button>
+            </div>
+            </body></html>`;
+
+            printWindow.document.open();
+            printWindow.document.write(html);
+            printWindow.document.close();
+
+            printWindow.onload = function () {
+                setTimeout(() => {
+                    printWindow.focus();
+                    printWindow.print();
+                }, 800);
+            };
+
+            showToast('✅ Janela de impressão aberta. Escolha "Salvar como PDF".', 'success');
+        }
+        window.gerarPDFComLista = gerarPDFComLista;
+
+        // ============================================
+        // INICIALIZAÇÃO
+        // ============================================
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log("🚀 Relatório de Vendas inicializado");
+
+            try {
+                const auth = sessionStorage.getItem("ivo_auth");
+                if (auth) {
+                    const user = JSON.parse(auth);
+                    console.log("👤 Logado como:", user.nome || user.email);
+                }
+            } catch (e) { }
+
+            carregarVendasAdmin();
+
+            // ✅ Liga TODOS os filtros (change E input) em cada campo
+            const camposFiltro = [
+                'filtro-data-inicio',
+                'filtro-data-fim',
+                'filtro-mes',
+                'filtro-cliente',
+                'filtro-status'
+            ];
+            camposFiltro.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('change', aplicarFiltros);
+                    el.addEventListener('input', aplicarFiltros);
+                }
+            });
+
+            // ✅ Também garante que os botões "Filtrar" e "Limpar" estejam ligados
+            // (via onclick inline no HTML eles já funcionam, mas reforçamos)
+            const btnFiltrar = document.querySelector('button[onclick*="aplicarFiltros"]');
+            const btnLimpar = document.querySelector('button[onclick*="limparFiltros"]');
+            console.log("🔎 Botão Filtrar encontrado:", !!btnFiltrar);
+            console.log("🔎 Botão Limpar encontrado:", !!btnLimpar);
+        });
+    </script>
+</body>
+
+</html>
