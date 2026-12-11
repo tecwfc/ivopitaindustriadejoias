@@ -1876,12 +1876,11 @@
                     <i class="fas fa-image" style="font-size: 14px;"></i>
                 </button>
 
-                <button onclick="abrirModal('modalVendas')" style="background-color: #2563eb; color: #ffffff;"
-                    onmouseover="this.style.backgroundColor='#1d4ed8'" onmouseout="this.style.backgroundColor='#2563eb'"
+                <a id="btn-relatorio-vendas" href="relatorio.html" target="_blank" style="background-color: #2563eb; color: #ffffff;"
                     class="px-3 py-2 rounded-xl font-bold text-xs shadow transition flex items-center gap-1 justify-center"
-                    title="Relatório de Vendas">
+                    title="Relatório de Vendas (abre em nova aba)">
                     <i class="fas fa-chart-line" style="font-size: 14px;"></i>
-                </button>
+                </a>
 
                 <button onclick="abrirModal('modalManutencao')" style="background-color: #ea580c; color: #ffffff;"
                     onmouseover="this.style.backgroundColor='#c2410c'" onmouseout="this.style.backgroundColor='#ea580c'"
@@ -5150,6 +5149,18 @@ function gerarPDFComLista(dados) {
                 inputImagem.addEventListener('paste', () => setTimeout(atualizarPreviewImagem, 100));
             }
         });
+
+        // Injeta o token no link do relatório para não exigir re-login
+(function injetarTokenRelatorio() {
+    var link = document.getElementById('btn-relatorio-vendas');
+    if (!link) return;
+    try {
+        var auth = JSON.parse(sessionStorage.getItem('ivo_auth') || '{}');
+        if (auth && auth.token) {
+            link.href = 'relatorio.html?t=' + encodeURIComponent(auth.token);
+        }
+    } catch (e) { }
+})();
 
         // ============================================
         // 🚧 MANUTENÇÃO
