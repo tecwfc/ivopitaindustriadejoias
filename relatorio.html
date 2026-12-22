@@ -596,10 +596,10 @@
                         params = `modo=publico&tipo=${tipo}`;
                     }
 
-                    // ✅ CORREÇÃO AQUI: Envia o numeroPedido para o backend
-                    if (tipo === 'cancelar_pedido') {
-                        params += `&numeroPedido=${encodeURIComponent(dados.numeroPedido || '')}`;
-                    }
+                    // ✅ Envia o numeroPedido para o backend (cancelar E excluir)
+                        if (tipo === 'cancelar_pedido' || tipo === 'excluir_pedido') {
+                            params += `&numeroPedido=${encodeURIComponent(dados.numeroPedido || '')}`;
+                        }
 
                     const script = document.createElement('script');
                     script.src = `${ESTOQUE_API_URL}?${params}&callback=${callbackName}`;
@@ -857,25 +857,23 @@
                     const dataFormatada = formatarData(v.data);
                     const itensTexto = formatarItens(v.itens);
 
-                    const estaCancelado = statusReal.toLowerCase() === 'cancelado';
-                    const btnCancelar = estaCancelado
-                        ? `<button disabled class="px-2 py-1 rounded text-[10px] font-bold bg-gray-100 text-gray-400 cursor-not-allowed" title="Pedido já cancelado">🚫 Cancelado</button>`
-                        : `<button onclick="cancelarPedido(${v.numeroPedido || 0})" class="px-2 py-1 rounded text-[10px] font-bold bg-red-100 text-red-700 border border-red-300 hover:bg-red-200 transition" title="Cancelar pedido e devolver estoque">🚫 Cancelar</button>`;
+                   // 🗑️ Botão único: EXCLUIR (devolve estoque + apaga da planilha)
+                        const btnExcluir = `<button onclick="excluirPedido(${v.numeroPedido || 0})" class="px-2 py-1 rounded text-[10px] font-bold bg-red-600 text-white border border-red-700 hover:bg-red-700 transition" title="Excluir pedido (devolve estoque e apaga permanentemente)">🗑️ Excluir</button>`;
 
                     // ✅ Usando data-pedido em vez de data-index
                     linhas.push([
-                        `<input type="checkbox" class="venda-checkbox w-4 h-4 text-primary rounded cursor-pointer" data-pedido="${v.numeroPedido}" ${vendasSelecionadas.has(v.numeroPedido) ? 'checked' : ''}>`,
-                        String(v.numeroPedido || 0).padStart(3, '0'),
-                        dataFormatada,
-                        v.cliente || 'Não informado',
-                        v.endereco || '-',
-                        itensTexto.length > 50 ? itensTexto.substring(0, 50) + '...' : itensTexto,
-                        'R$ ' + (parseFloat(v.subtotal) || 0).toFixed(2).replace('.', ','),
-                        parseFloat(v.frete) === 0 ? 'GRÁTIS' : 'R$ ' + (parseFloat(v.frete) || 0).toFixed(2).replace('.', ','),
-                        'R$ ' + (parseFloat(v.total) || 0).toFixed(2).replace('.', ','),
-                        `<span class="${statusClass}">${statusReal}</span>`,
-                        btnCancelar
-                    ]);
+                    `<input type="checkbox" ...>`,
+                    String(v.numeroPedido || 0).padStart(3, '0'),
+                    dataFormatada,
+                    v.cliente || 'Não informado',
+                    v.endereco || '-',
+                    itensTexto.length > 50 ? itensTexto.substring(0, 50) + '...' : itensTexto,
+                    'R$ ' + (parseFloat(v.subtotal) || 0).toFixed(2).replace('.', ','),
+                    parseFloat(v.frete) === 0 ? 'GRÁTIS' : 'R$ ' + (parseFloat(v.frete) || 0).toFixed(2).replace('.', ','),
+                    'R$ ' + (parseFloat(v.total) || 0).toFixed(2).replace('.', ','),
+                    `<span class="${statusClass}">${statusReal}</span>`,
+                    btnExcluir 
+                ]);
                 });
             }
 
@@ -1020,55 +1018,62 @@ function atualizarContadorSelecionados() {
         // ============================================
         // CANCELAR PEDIDO
         // ============================================
-        async function cancelarPedido(numeroPedido) {
-            // Confirmação 1
-            var msg = '⚠️ CANCELAR PEDIDO #' + String(numeroPedido).padStart(3, '0') + '?\n\n' +
-                'Isso vai:\n' +
-                '  • Devolver todos os itens ao estoque\n' +
-                '  • Marcar o pedido como "Cancelado"\n\n' +
-                'Essa ação NÃO pode ser desfeita. Continuar?';
-            if (!confirm(msg)) return;
+        // ============================================
+// 🗑️ EXCLUIR PEDIDO (devolve estoque + apaga da planilha)
+// ============================================
+async function excluirPedido(numeroPedido) {
+    // Confirmação 1
+    var msg = '🗑️ EXCLUIR PEDIDO #' + String(numeroPedido).padStart(3, '0') + '?\n\n' +
+        'Isso vai:\n' +
+        '  • DEVOLVER os itens ao estoque\n' +
+        '  • APAGAR o pedido permanentemente da planilha\n\n' +
+        '⚠️ Essa ação NÃO pode ser desfeita. Continuar?';
+    if (!confirm(msg)) return;
 
-            // Confirmação 2 (mais séria)
-            var msg2 = '🔴 Tem CERTEZA ABSOLUTA?\n\n' +
-                'O estoque dos produtos será reposto automaticamente.\n\n' +
-                'Clique em OK para confirmar o cancelamento do pedido #' + String(numeroPedido).padStart(3, '0') + '.';
-            if (!confirm(msg2)) return;
+    // Confirmação 2 (mais séria)
+    var msg2 = '🔴 Tem CERTEZA ABSOLUTA?\n\n' +
+        'O pedido #' + String(numeroPedido).padStart(3, '0') + ' será APAGADO da planilha.\n' +
+        'O estoque será devolvido automaticamente.\n\n' +
+        'Clique em OK para confirmar a exclusão.';
+    if (!confirm(msg2)) return;
 
-            // Bloqueia a UI
-            document.getElementById('loading-overlay').classList.add('active');
+    // Bloqueia a UI
+    document.getElementById('loading-overlay').classList.add('active');
 
-            try {
-                const result = await chamarAPI('cancelar_pedido', { numeroPedido: numeroPedido });
+    try {
+        const result = await chamarAPI('excluir_pedido', { numeroPedido: numeroPedido });
 
-                if (result && result.success) {
-                    // Monta mensagem de sucesso com resumo
-                    var detalhes = '';
-                    if (result.devolvidos && result.devolvidos.length > 0) {
-                        detalhes = '\n\nDevolvidos ao estoque:\n' +
-                            result.devolvidos.map(d => `  • ${d.qtd}x ${d.nome} (Ref: ${d.ref})`).join('\n');
-                    }
-                    if (result.ignorados && result.ignorados.length > 0) {
-                        detalhes += '\n\n⚠️ Ignorados (produto não encontrado):\n' +
-                            result.ignorados.map(i => `  • ${i.nome}${i.ref ? ' (Ref: ' + i.ref + ')' : ''}`).join('\n');
-                    }
-
-                    alert('✅ Pedido cancelado com sucesso!' + detalhes);
-                    showToast('✅ Pedido #' + String(numeroPedido).padStart(3, '0') + ' cancelado', 'success');
-
-                    // Recarrega a lista
-                    await carregarVendasAdmin();
-                } else {
-                    alert('❌ Erro ao cancelar:\n\n' + (result?.error || 'Erro desconhecido'));
-                }
-            } catch (err) {
-                console.error('Erro ao cancelar pedido:', err);
-                alert('❌ Erro de conexão:\n\n' + err.message);
-            } finally {
-                document.getElementById('loading-overlay').classList.remove('active');
+        if (result && result.success) {
+            // Monta mensagem de sucesso com resumo
+            var detalhes = '';
+            if (result.devolvidos && result.devolvidos.length > 0) {
+                detalhes = '\n\nDevolvidos ao estoque:\n' +
+                    result.devolvidos.map(d => `  • ${d.qtd}x ${d.nome} (Ref: ${d.ref})`).join('\n');
             }
+            if (result.ignorados && result.ignorados.length > 0) {
+                detalhes += '\n\n⚠️ Ignorados (produto não encontrado):\n' +
+                    result.ignorados.map(i => `  • ${i.nome}${i.ref ? ' (Ref: ' + i.ref + ')' : ''}`).join('\n');
+            }
+            if (result.jaCancelado) {
+                detalhes += '\n\nℹ️ Estoque já havia sido devolvido anteriormente.';
+            }
+
+            alert('✅ Pedido excluído com sucesso!' + detalhes);
+            showToast('🗑️ Pedido #' + String(numeroPedido).padStart(3, '0') + ' excluído', 'success');
+
+            // Recarrega a lista
+            await carregarVendasAdmin();
+        } else {
+            alert('❌ Erro ao excluir:\n\n' + (result?.error || 'Erro desconhecido'));
         }
-        window.cancelarPedido = cancelarPedido;
+    } catch (err) {
+        console.error('Erro ao excluir pedido:', err);
+        alert('❌ Erro de conexão:\n\n' + err.message);
+    } finally {
+        document.getElementById('loading-overlay').classList.remove('active');
+    }
+}
+window.excluirPedido = excluirPedido;
 
 
         function gerarPDFPedidos(event) {
