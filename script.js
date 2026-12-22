@@ -2723,6 +2723,7 @@ function performSearch(termo) {
   renderProducts(filtrados);
 }
 
+
 // ============================================
 // PDF — MODELO PROFISSIONAL A4
 // ============================================
@@ -2738,43 +2739,48 @@ function gerarConteudoPDF() {
   const freteTexto = subtotal >= FRETE_GRATIS_VALOR ? "Grátis" : `R$ ${TAXA_FRETE.toFixed(2).replace(".", ",")}`;
 
   // ✅ Usa o número real retornado pelo servidor
-const numeroPedido = ultimoNumeroPedido > 0 
-  ? String(ultimoNumeroPedido).padStart(3, '0')
-  : String(Date.now()).slice(-6);  // fallback se ainda não salvou
-const anoAtual = new Date().getFullYear();
+  const numeroPedido = ultimoNumeroPedido > 0
+    ? String(ultimoNumeroPedido).padStart(3, '0')
+    : String(Date.now()).slice(-6);  // fallback se ainda não salvou
+  const anoAtual = new Date().getFullYear();
 
   let itensHTML = "";
   let totalItens = 0;
-cart.forEach((item, index) => {
-  const precoUnitario = item.precoUnitario || (item.price / item.quantity);
-  totalItens += item.quantity;
 
-  // 🎨 Extrai a cor do nome ("Produto - Azul") se existir
-  let corItem = '—';
-  let nomeItem = item.name || '';
-  if (item.name && item.name.includes(' - ')) {
-    const partes = item.name.split(' - ');
-    corItem = partes[partes.length - 1].trim();
-    nomeItem = partes.slice(0, -1).join(' - ').trim();
-  }
+  cart.forEach((item, index) => {
+    const precoUnitario = item.precoUnitario || (item.price / item.quantity);
+    totalItens += item.quantity;
 
-  itensHTML += `
-    <tr>
-      <td style="padding: 8px 6px; text-align: center; font-size: 10px; color: #6b7280; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">${index + 1}</td>
-      <td style="padding: 8px 6px; text-align: center; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">
-        <div style="font-size: 9px; color: #182420; font-weight: 600; letter-spacing: 0.02em;">${item.ref || '—'}</div>
-      </td>
-      <td style="padding: 8px 6px; text-align: center; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">
-        <div style="font-size: 9px; color: #182420; font-weight: 600;">${corItem}</div>
-      </td>
-      <td style="padding: 8px 6px; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">
-        <div style="font-size: 10px; font-weight: 600; color: #182420; line-height: 1.35;">${nomeItem}</div>
-      </td>
-      <td style="padding: 8px 6px; text-align: center; font-size: 10px; color: #182420; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">${item.quantity}</td>
-      <td style="padding: 8px 6px; text-align: right; font-size: 10px; color: #6b7280; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">R$ ${precoUnitario.toFixed(2).replace(".", ",")}</td>
-      <td style="padding: 8px 6px; text-align: right; font-size: 10px; font-weight: 700; color: #1f4d38; border-bottom: 1px solid #f0f0f0; vertical-align: middle;">R$ ${item.price.toFixed(2).replace(".", ",")}</td>
-    </tr>`;
-});
+    // 🎨 Extrai a cor do nome ("Produto - Azul") se existir
+    let corItem = '—';
+    let nomeItem = item.name || '';
+    if (item.name && item.name.includes(' - ')) {
+      const partes = item.name.split(' - ');
+      corItem = partes[partes.length - 1].trim();
+      nomeItem = partes.slice(0, -1).join(' - ').trim();
+    }
+
+    // ============================================
+    // ✅ LINHA DO ITEM — P&B + NOVA ORDEM:
+    // Itens → Referência → Quantidade → Cor → Descrição → Valor Uni. → Total
+    // ============================================
+    itensHTML += `
+      <tr>
+        <td style="padding: 8px 6px; text-align: center; font-size: 10px; color: #000000; border-bottom: 1px solid #d1d5db; vertical-align: middle;">${index + 1}</td>
+        <td style="padding: 8px 6px; text-align: center; border-bottom: 1px solid #d1d5db; vertical-align: middle;">
+          <div style="font-size: 9px; color: #000000; font-weight: 600; letter-spacing: 0.02em;">${item.ref || '—'}</div>
+        </td>
+        <td style="padding: 8px 6px; text-align: center; font-size: 10px; color: #000000; font-weight: 700; border-bottom: 1px solid #d1d5db; vertical-align: middle;">${item.quantity}</td>
+        <td style="padding: 8px 6px; text-align: center; border-bottom: 1px solid #d1d5db; vertical-align: middle;">
+          <div style="font-size: 9px; color: #000000; font-weight: 600;">${corItem}</div>
+        </td>
+        <td style="padding: 8px 6px; border-bottom: 1px solid #d1d5db; vertical-align: middle;">
+          <div style="font-size: 10px; font-weight: 600; color: #000000; line-height: 1.35;">${nomeItem}</div>
+        </td>
+        <td style="padding: 8px 6px; text-align: right; font-size: 10px; color: #000000; border-bottom: 1px solid #d1d5db; vertical-align: middle;">R$ ${precoUnitario.toFixed(2).replace(".", ",")}</td>
+        <td style="padding: 8px 6px; text-align: right; font-size: 10px; font-weight: 700; color: #000000; border-bottom: 1px solid #d1d5db; vertical-align: middle;">R$ ${item.price.toFixed(2).replace(".", ",")}</td>
+      </tr>`;
+  });
 
   const docLabel = cliente.tipo === 'J' ? 'CNPJ' : 'CPF';
   const ieLabel = cliente.tipo === 'J' ? 'I.E.' : 'RG';
@@ -2847,17 +2853,17 @@ cart.forEach((item, index) => {
 
         <div style="margin-bottom: 16px;">
           <table style="width: 100%; border-collapse: collapse;">
-           <thead>
-  <tr style="border-bottom: 1.5px solid #1f4d38;">
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 40px;">Itens</th>
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 80px;">Referência</th>
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 70px;">Cor</th>
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: left;">Descrição</th>
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 45px;">Qtde</th>
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: right; width: 80px;">Valor Uni.</th>
-    <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #1f4d38; text-transform: uppercase; letter-spacing: 0.12em; text-align: right; width: 90px;">Total</th>
-  </tr>
-</thead>
+            <thead>
+              <tr style="border-bottom: 1.5px solid #000000;">
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 40px;">Itens</th>
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 80px;">Referência</th>
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 70px;">Quantidade</th>
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: center; width: 70px;">Cor</th>
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: left;">Descrição</th>
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: right; width: 80px;">Valor Uni.</th>
+                <th style="padding: 8px 6px; font-size: 8px; font-weight: 700; color: #000000; text-transform: uppercase; letter-spacing: 0.12em; text-align: right; width: 90px;">Total</th>
+              </tr>
+            </thead>
             <tbody>${itensHTML}</tbody>
           </table>
         </div>
@@ -2894,7 +2900,6 @@ cart.forEach((item, index) => {
     <div style="height: 3px; background: linear-gradient(90deg, #c9a86a 0%, #2f6b4f 100%);"></div>
   </div>`;
 }
-
 
 async function visualizarPDF() {
   if (cart.length === 0) {
