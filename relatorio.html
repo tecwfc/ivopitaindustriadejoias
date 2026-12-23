@@ -348,12 +348,11 @@
                 <i class="fas fa-file-invoice"></i> PDF de Pedidos
             </button>
             <button onclick="gerarPDFSelecionados(event)"
-            style="background-color: #ea580c; color: white; padding: 8px 16px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);"
-            onmouseover="this.style.backgroundColor='#c2410c'" 
-            onmouseout="this.style.backgroundColor='#ea580c'">
-            <i class="fas fa-check-square" style="font-size: 14px;"></i> 
-            <span>PDF Selecionados (<span id="vendas-selecionados-count" style="font-weight: 800;">0</span>)</span>
-        </button>
+                style="background-color: #ea580c; color: white; padding: 8px 16px; border-radius: 12px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: none; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);"
+                onmouseover="this.style.backgroundColor='#c2410c'" onmouseout="this.style.backgroundColor='#ea580c'">
+                <i class="fas fa-check-square" style="font-size: 14px;"></i>
+                <span>PDF Selecionados (<span id="vendas-selecionados-count" style="font-weight: 800;">0</span>)</span>
+            </button>
         </div>
 
         <!-- CARDS RESUMO -->
@@ -439,7 +438,7 @@
 
                             <!-- 10: ações ← NOVO -->
                             <th class="text-center py-2 px-2 text-[10px] font-bold text-primary uppercase tracking-wider"
-                             style="width: 90px;">Ações</th>
+                                style="width: 90px;">Ações</th>
                         </tr>
                     </thead>
 
@@ -597,9 +596,9 @@
                     }
 
                     // ✅ Envia o numeroPedido para o backend (cancelar E excluir)
-                        if (tipo === 'cancelar_pedido' || tipo === 'excluir_pedido') {
-                            params += `&numeroPedido=${encodeURIComponent(dados.numeroPedido || '')}`;
-                        }
+                    if (tipo === 'cancelar_pedido' || tipo === 'excluir_pedido') {
+                        params += `&numeroPedido=${encodeURIComponent(dados.numeroPedido || '')}`;
+                    }
 
                     const script = document.createElement('script');
                     script.src = `${ESTOQUE_API_URL}?${params}&callback=${callbackName}`;
@@ -816,248 +815,229 @@
         // ============================================
         // RENDERIZAR TABELA
         // ============================================
-         function renderizarTabelaVendas() {
-    const tbody = document.getElementById('vendas-tbody');
-    if (!tbody) return;
+        function renderizarTabelaVendas() {
+            const tbody = document.getElementById('vendas-tbody');
+            if (!tbody) return;
 
-    vendasSelecionadas.clear();
-    atualizarContadorSelecionados();
+            vendasSelecionadas.clear();
+            atualizarContadorSelecionados();
 
-    if (!$.fn.DataTable.isDataTable('#vendasTable')) {
-        tbody.innerHTML = '';
-        dataTableVendasInstance = $('#vendasTable').DataTable({
-            responsive: true,
-            pageLength: 25,
-            order: [[1, 'desc']],              // ✅ ordena pela coluna # (pedido), não pelo checkbox
-            language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json' },
-            columnDefs: [
-                { orderable: false, targets: [0, 10] },   // checkbox e ações não ordenam
-                { responsivePriority: 1, targets: [0, 1, 2, 8, 9] },
-                { responsivePriority: 2, targets: [3, 4, 5, 6, 7] }
-            ],
-            autoWidth: false
-        });
-    }
-
-    const linhas = [];
-
-    if (vendasFiltradas.length === 0) {
-        linhas.push([
-            '<div class="text-center py-6 text-gray-400 text-sm"><i class="fas fa-inbox text-2xl block mb-2"></i>Nenhum pedido encontrado com os filtros aplicados</div>',
-            '', '', '', '', '', '', '', '', '', ''
-        ]);
-    } else {
-        vendasFiltradas.forEach((v) => {
-            const statusReal = v.status || 'Pago';
-            const statusClass = statusReal === 'Pago' ? 'status-pago'
-                : (statusReal === 'Pendente' ? 'status-pendente' : 'status-cancelado');
-
-            const dataFormatada = formatarData(v.data);
-            const itensTexto = formatarItens(v.itens);
-            const numPedido = v.numeroPedido || 0;
-
-            // ✅ CHECKBOX REAL, com class e data-pedido
-            const checkbox = `
-                <input type="checkbox"
-                       class="venda-checkbox w-4 h-4 text-primary rounded cursor-pointer"
-                       data-pedido="${numPedido}"
-                       onchange="toggleSelecionarVenda(${numPedido})">`;
-
-            const btnExcluir = `<button onclick="excluirPedido(${numPedido})" class="px-2 py-1 rounded text-[10px] font-bold bg-red-600 text-white border border-red-700 hover:bg-red-700 transition" title="Excluir pedido">🗑️ Excluir</button>`;
-
-            linhas.push([
-                checkbox,
-                String(numPedido).padStart(3, '0'),
-                dataFormatada,
-                v.cliente || 'Não informado',
-                v.endereco || '-',
-                itensTexto.length > 50 ? itensTexto.substring(0, 50) + '...' : itensTexto,
-                'R$ ' + (parseFloat(v.subtotal) || 0).toFixed(2).replace('.', ','),
-                parseFloat(v.frete) === 0 ? 'GRÁTIS' : 'R$ ' + (parseFloat(v.frete) || 0).toFixed(2).replace('.', ','),
-                'R$ ' + (parseFloat(v.total) || 0).toFixed(2).replace('.', ','),
-                `<span class="${statusClass}">${statusReal}</span>`,
-                btnExcluir
-            ]);
-        });
-    }
-
-    dataTableVendasInstance.clear();
-    dataTableVendasInstance.rows.add(linhas);
-    dataTableVendasInstance.draw(false);
-
-    setTimeout(() => {
-        // Aplica classes visuais
-        document.querySelectorAll('#vendas-tbody tr').forEach((tr) => {
-            tr.classList.add('border-b', 'hover:bg-gray-50');
-            const cells = tr.querySelectorAll('td');
-            if (cells.length >= 11) {
-                cells[0].classList.add('text-center');
-                cells[1].classList.add('text-xs', 'font-bold');
-                cells[2].classList.add('text-xs');
-                cells[3].classList.add('text-xs', 'font-medium');
-                cells[4].classList.add('text-xs', 'max-w-[150px]', 'truncate');
-                cells[5].classList.add('text-xs', 'max-w-[200px]', 'truncate');
-                cells[6].classList.add('text-xs', 'text-right');
-                cells[7].classList.add('text-xs', 'text-right');
-                cells[8].classList.add('text-xs', 'font-bold', 'text-primary', 'text-right');
-                cells[9].classList.add('text-center');
-                cells[10].classList.add('text-center');
+            if (!$.fn.DataTable.isDataTable('#vendasTable')) {
+                tbody.innerHTML = '';
+                dataTableVendasInstance = $('#vendasTable').DataTable({
+                    responsive: true,
+                    pageLength: 25,
+                    order: [[1, 'desc']],              // ✅ ordena pela coluna # (pedido), não pelo checkbox
+                    language: { url: 'https://cdn.datatables.net/plug-ins/1.13.6/i18n/pt-BR.json' },
+                    columnDefs: [
+                        { orderable: false, targets: [0, 10] },   // checkbox e ações não ordenam
+                        { responsivePriority: 1, targets: [0, 1, 2, 8, 9] },
+                        { responsivePriority: 2, targets: [3, 4, 5, 6, 7] }
+                    ],
+                    autoWidth: false
+                });
             }
-        });
 
-        // Sincroniza checkboxes visualmente (sem re-adicionar listener, pois já usa onchange inline)
-        atualizarCheckboxesVendas();
-    }, 100);
-}
+            const linhas = [];
 
-// ============================================
-// PDF DE PEDIDOS SELECIONADOS
-// ============================================
-function gerarPDFSelecionados(event) {
-    const btn = event?.target?.closest('button');
-    const original = btn ? btn.innerHTML : '';
+            if (vendasFiltradas.length === 0) {
+                linhas.push([
+                    '<div class="text-center py-6 text-gray-400 text-sm"><i class="fas fa-inbox text-2xl block mb-2"></i>Nenhum pedido encontrado com os filtros aplicados</div>',
+                    '', '', '', '', '', '', '', '', '', ''
+                ]);
+            } else {
+                vendasFiltradas.forEach((v) => {
+                    const statusReal = v.status || 'Pago';
+                    const statusClass = statusReal === 'Pago' ? 'status-pago'
+                        : (statusReal === 'Pendente' ? 'status-pendente' : 'status-cancelado');
 
-    if (vendasSelecionadas.size === 0) {
-        if (!confirm('⚠️ Nenhum pedido selecionado.\n\nDeseja gerar o PDF com TODOS os pedidos filtrados?')) return;
-        vendasFiltradas.forEach((v) => {
-            if (v.numeroPedido) vendasSelecionadas.add(parseInt(v.numeroPedido, 10));
-        });
-        atualizarCheckboxesVendas();
-        atualizarContadorSelecionados();
-    }
+                    const dataFormatada = formatarData(v.data);
+                    const itensTexto = formatarItens(v.itens);
+                    const numPedido = v.numeroPedido || 0;
 
-    if (btn) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando...';
-    }
+                    // ✅ CHECKBOX REAL com class + data-pedido + onchange inline
+                    const checkbox = `<input type="checkbox"
+        class="venda-checkbox w-4 h-4 text-primary rounded cursor-pointer"
+        data-pedido="${numPedido}"
+        onchange="toggleSelecionarVenda(${numPedido})">`;
 
-    try {
-        const selecionados = vendasFiltradas.filter(v =>
-            vendasSelecionadas.has(parseInt(v.numeroPedido, 10))
-        );
+                    const btnExcluir = `<button onclick="excluirPedido(${numPedido})"
+        class="px-2 py-1 rounded text-[10px] font-bold bg-red-600 text-white border border-red-700 hover:bg-red-700 transition"
+        title="Excluir pedido">🗑️ Excluir</button>`;
 
-        if (selecionados.length === 0) {
-            alert('Nenhum pedido selecionado.');
-            return;
+                    linhas.push([
+                        checkbox,
+                        String(numPedido).padStart(3, '0'),
+                        dataFormatada,
+                        v.cliente || 'Não informado',
+                        v.endereco || '-',
+                        itensTexto.length > 50 ? itensTexto.substring(0, 50) + '...' : itensTexto,
+                        'R$ ' + (parseFloat(v.subtotal) || 0).toFixed(2).replace('.', ','),
+                        parseFloat(v.frete) === 0 ? 'GRÁTIS' : 'R$ ' + (parseFloat(v.frete) || 0).toFixed(2).replace('.', ','),
+                        'R$ ' + (parseFloat(v.total) || 0).toFixed(2).replace('.', ','),
+                        `<span class="${statusClass}">${statusReal}</span>`,
+                        btnExcluir
+                    ]);
+                });
+            }
+
+            dataTableVendasInstance.clear();
+            dataTableVendasInstance.rows.add(linhas);
+            dataTableVendasInstance.draw(false);
+
+       }
+
+        // ============================================
+        // PDF DE PEDIDOS SELECIONADOS
+        // ============================================
+        function gerarPDFSelecionados(event) {
+            const btn = event?.target?.closest('button');
+            const original = btn ? btn.innerHTML : '';
+
+            if (vendasSelecionadas.size === 0) {
+                if (!confirm('⚠️ Nenhum pedido selecionado.\n\nDeseja gerar o PDF com TODOS os pedidos filtrados?')) return;
+                vendasFiltradas.forEach((v) => {
+                    if (v.numeroPedido) vendasSelecionadas.add(parseInt(v.numeroPedido, 10));
+                });
+                atualizarCheckboxesVendas();
+                atualizarContadorSelecionados();
+            }
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Gerando...';
+            }
+
+            try {
+                const selecionados = vendasFiltradas.filter(v =>
+                    vendasSelecionadas.has(parseInt(v.numeroPedido, 10))
+                );
+
+                if (selecionados.length === 0) {
+                    alert('Nenhum pedido selecionado.');
+                    return;
+                }
+                gerarPDFComLista(selecionados);
+            } catch (err) {
+                console.error('Erro:', err);
+                alert('Erro ao gerar PDF: ' + err.message);
+            } finally {
+                if (btn) {
+                    setTimeout(() => { btn.disabled = false; btn.innerHTML = original; }, 1500);
+                }
+            }
         }
-        gerarPDFComLista(selecionados);
-    } catch (err) {
-        console.error('Erro:', err);
-        alert('Erro ao gerar PDF: ' + err.message);
-    } finally {
-        if (btn) {
-            setTimeout(() => { btn.disabled = false; btn.innerHTML = original; }, 1500);
-        }
-    }
-}
-window.gerarPDFSelecionados = gerarPDFSelecionados;
+        window.gerarPDFSelecionados = gerarPDFSelecionados;
 
 
         // ============================================
-// SELEÇÃO DE PEDIDOS
-// ============================================
-function toggleSelecionarTodosVendas(checked) {
-    vendasSelecionadas.clear();
-    if (checked) {
-        vendasFiltradas.forEach((v) => {
-            if (v.numeroPedido) vendasSelecionadas.add(parseInt(v.numeroPedido, 10));
-        });
-    }
-    atualizarCheckboxesVendas();
-    atualizarContadorSelecionados();
-}
-window.toggleSelecionarTodosVendas = toggleSelecionarTodosVendas;
+        // SELEÇÃO DE PEDIDOS
+        // ============================================
+        function toggleSelecionarTodosVendas(checked) {
+            vendasSelecionadas.clear();
+            if (checked) {
+                vendasFiltradas.forEach((v) => {
+                    if (v.numeroPedido) vendasSelecionadas.add(parseInt(v.numeroPedido, 10));
+                });
+            }
+            atualizarCheckboxesVendas();
+            atualizarContadorSelecionados();
+        }
+        window.toggleSelecionarTodosVendas = toggleSelecionarTodosVendas;
 
 
-function toggleSelecionarVenda(numPedido) {
-    // ✅ Usa o número do pedido em vez do índice
-    if (vendasSelecionadas.has(numPedido)) {
-        vendasSelecionadas.delete(numPedido);
-    } else {
-        vendasSelecionadas.add(numPedido);
-    }
-    atualizarCheckboxesVendas();
-    atualizarContadorSelecionados();
-}
-window.toggleSelecionarVenda = toggleSelecionarVenda;
+        function toggleSelecionarVenda(numPedido) {
+            numPedido = parseInt(numPedido, 10);
+            if (isNaN(numPedido)) return;
 
-function atualizarCheckboxesVendas() {
-    document.querySelectorAll('.venda-checkbox').forEach(cb => {
-        const numPedido = parseInt(cb.dataset.pedido, 10);
-        cb.checked = vendasSelecionadas.has(numPedido);
-    });
+            if (vendasSelecionadas.has(numPedido)) {
+                vendasSelecionadas.delete(numPedido);
+            } else {
+                vendasSelecionadas.add(numPedido);
+            }
+            atualizarCheckboxesVendas();
+            atualizarContadorSelecionados();
+        }
+        window.toggleSelecionarVenda = toggleSelecionarVenda;
 
-    const checkAll = document.getElementById('vendas-check-all');
-    if (checkAll) {
-        checkAll.checked = vendasSelecionadas.size > 0 && vendasSelecionadas.size === vendasFiltradas.length;
-        checkAll.indeterminate = vendasSelecionadas.size > 0 && vendasSelecionadas.size < vendasFiltradas.length;
-    }
-}
 
-function atualizarContadorSelecionados() {
-    const el = document.getElementById('vendas-selecionados-count');
-    if (el) el.textContent = vendasSelecionadas.size;
-}
-        
+        function atualizarCheckboxesVendas() {
+            document.querySelectorAll('.venda-checkbox').forEach(cb => {
+                const numPedido = parseInt(cb.dataset.pedido, 10);
+                cb.checked = vendasSelecionadas.has(numPedido);
+            });
+
+            const checkAll = document.getElementById('vendas-check-all');
+            if (checkAll) {
+                checkAll.checked = vendasSelecionadas.size > 0 && vendasSelecionadas.size === vendasFiltradas.length;
+                checkAll.indeterminate = vendasSelecionadas.size > 0 && vendasSelecionadas.size < vendasFiltradas.length;
+            }
+        }
+
+        function atualizarContadorSelecionados() {
+            const el = document.getElementById('vendas-selecionados-count');
+            if (el) el.textContent = vendasSelecionadas.size;
+        }
+
         // ============================================
         // CANCELAR PEDIDO
         // ============================================
         // ============================================
-// 🗑️ EXCLUIR PEDIDO (devolve estoque + apaga da planilha)
-// ============================================
-async function excluirPedido(numeroPedido) {
-    // Confirmação 1
-    var msg = '🗑️ EXCLUIR PEDIDO #' + String(numeroPedido).padStart(3, '0') + '?\n\n' +
-        'Isso vai:\n' +
-        '  • DEVOLVER os itens ao estoque\n' +
-        '  • APAGAR o pedido permanentemente da planilha\n\n' +
-        '⚠️ Essa ação NÃO pode ser desfeita. Continuar?';
-    if (!confirm(msg)) return;
+        // 🗑️ EXCLUIR PEDIDO (devolve estoque + apaga da planilha)
+        // ============================================
+        async function excluirPedido(numeroPedido) {
+            // Confirmação 1
+            var msg = '🗑️ EXCLUIR PEDIDO #' + String(numeroPedido).padStart(3, '0') + '?\n\n' +
+                'Isso vai:\n' +
+                '  • DEVOLVER os itens ao estoque\n' +
+                '  • APAGAR o pedido permanentemente da planilha\n\n' +
+                '⚠️ Essa ação NÃO pode ser desfeita. Continuar?';
+            if (!confirm(msg)) return;
 
-    // Confirmação 2 (mais séria)
-    var msg2 = '🔴 Tem CERTEZA ABSOLUTA?\n\n' +
-        'O pedido #' + String(numeroPedido).padStart(3, '0') + ' será APAGADO da planilha.\n' +
-        'O estoque será devolvido automaticamente.\n\n' +
-        'Clique em OK para confirmar a exclusão.';
-    if (!confirm(msg2)) return;
+            // Confirmação 2 (mais séria)
+            var msg2 = '🔴 Tem CERTEZA ABSOLUTA?\n\n' +
+                'O pedido #' + String(numeroPedido).padStart(3, '0') + ' será APAGADO da planilha.\n' +
+                'O estoque será devolvido automaticamente.\n\n' +
+                'Clique em OK para confirmar a exclusão.';
+            if (!confirm(msg2)) return;
 
-    // Bloqueia a UI
-    document.getElementById('loading-overlay').classList.add('active');
+            // Bloqueia a UI
+            document.getElementById('loading-overlay').classList.add('active');
 
-    try {
-        const result = await chamarAPI('excluir_pedido', { numeroPedido: numeroPedido });
+            try {
+                const result = await chamarAPI('excluir_pedido', { numeroPedido: numeroPedido });
 
-        if (result && result.success) {
-            // Monta mensagem de sucesso com resumo
-            var detalhes = '';
-            if (result.devolvidos && result.devolvidos.length > 0) {
-                detalhes = '\n\nDevolvidos ao estoque:\n' +
-                    result.devolvidos.map(d => `  • ${d.qtd}x ${d.nome} (Ref: ${d.ref})`).join('\n');
+                if (result && result.success) {
+                    // Monta mensagem de sucesso com resumo
+                    var detalhes = '';
+                    if (result.devolvidos && result.devolvidos.length > 0) {
+                        detalhes = '\n\nDevolvidos ao estoque:\n' +
+                            result.devolvidos.map(d => `  • ${d.qtd}x ${d.nome} (Ref: ${d.ref})`).join('\n');
+                    }
+                    if (result.ignorados && result.ignorados.length > 0) {
+                        detalhes += '\n\n⚠️ Ignorados (produto não encontrado):\n' +
+                            result.ignorados.map(i => `  • ${i.nome}${i.ref ? ' (Ref: ' + i.ref + ')' : ''}`).join('\n');
+                    }
+                    if (result.jaCancelado) {
+                        detalhes += '\n\nℹ️ Estoque já havia sido devolvido anteriormente.';
+                    }
+
+                    alert('✅ Pedido excluído com sucesso!' + detalhes);
+                    showToast('🗑️ Pedido #' + String(numeroPedido).padStart(3, '0') + ' excluído', 'success');
+
+                    // Recarrega a lista
+                    await carregarVendasAdmin();
+                } else {
+                    alert('❌ Erro ao excluir:\n\n' + (result?.error || 'Erro desconhecido'));
+                }
+            } catch (err) {
+                console.error('Erro ao excluir pedido:', err);
+                alert('❌ Erro de conexão:\n\n' + err.message);
+            } finally {
+                document.getElementById('loading-overlay').classList.remove('active');
             }
-            if (result.ignorados && result.ignorados.length > 0) {
-                detalhes += '\n\n⚠️ Ignorados (produto não encontrado):\n' +
-                    result.ignorados.map(i => `  • ${i.nome}${i.ref ? ' (Ref: ' + i.ref + ')' : ''}`).join('\n');
-            }
-            if (result.jaCancelado) {
-                detalhes += '\n\nℹ️ Estoque já havia sido devolvido anteriormente.';
-            }
-
-            alert('✅ Pedido excluído com sucesso!' + detalhes);
-            showToast('🗑️ Pedido #' + String(numeroPedido).padStart(3, '0') + ' excluído', 'success');
-
-            // Recarrega a lista
-            await carregarVendasAdmin();
-        } else {
-            alert('❌ Erro ao excluir:\n\n' + (result?.error || 'Erro desconhecido'));
         }
-    } catch (err) {
-        console.error('Erro ao excluir pedido:', err);
-        alert('❌ Erro de conexão:\n\n' + err.message);
-    } finally {
-        document.getElementById('loading-overlay').classList.remove('active');
-    }
-}
-window.excluirPedido = excluirPedido;
+        window.excluirPedido = excluirPedido;
 
 
         function gerarPDFPedidos(event) {
