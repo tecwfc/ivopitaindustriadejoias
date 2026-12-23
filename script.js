@@ -27,10 +27,12 @@ let siteConfig = {
   freteGratisValor: 3500,
   taxaFrete: 15,
   pixDesconto: 5,
+  pedidoMinimo: 500,   // 👈 NOVO
 };
 
 let FRETE_GRATIS_VALOR = 3500;
 let TAXA_FRETE = 75;
+let PEDIDO_MINIMO = 500; // valor padrão (fallback) — vem do admin
 
 const PLACEHOLDER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
@@ -597,7 +599,10 @@ function totalItensCarrinho() {
 function carrinhoPassouLimite() {
   return cart.length > 50;
 }
-
+// ✅ Verifica se o subtotal está abaixo do pedido mínimo (ignora frete)
+function pedidoAbaixoDoMinimo() {
+  return PEDIDO_MINIMO > 0 && subtotal < PEDIDO_MINIMO;
+}
 // Sincroniza o input do nome com o storage
 function sincronizarNomeCarrinho() {
   const input = document.getElementById('cart-nome-cliente');
@@ -1714,6 +1719,10 @@ function configurarListenersCliente() {
 // CARRINHO
 // ============================================
 function updateCart() {
+  // 🔒 Garante que o aviso do mínimo começa escondido
+  const avisoMinimoInit = document.getElementById("cart-minimo-aviso");
+  if (avisoMinimoInit) avisoMinimoInit.classList.add("hidden");
+  
   localStorage.setItem("cart", JSON.stringify(cart));
   const cartCount = document.getElementById("cart-count");
   if (cartCount) {
@@ -1789,6 +1798,47 @@ if (totalProdutos > 50) {
   if (pdfBtn) {
     pdfBtn.classList.add("flex-1");
     pdfBtn.classList.remove("w-full");
+  }
+}
+
+// ===== PEDIDO MÍNIMO (vem do admin) =====
+const avisoMinimo = document.getElementById("cart-minimo-aviso");
+const avisoMinimoFalta = document.getElementById("cart-minimo-falta");
+const avisoMinimoValor = document.getElementById("cart-minimo-valor");
+const abaixoDoMinimo = pedidoAbaixoDoMinimo();
+
+if (abaixoDoMinimo && cart.length > 0) {
+  if (avisoMinimo) avisoMinimo.classList.remove("hidden");
+  if (avisoMinimoValor) {
+    avisoMinimoValor.textContent = `R$ ${PEDIDO_MINIMO.toFixed(2).replace(".", ",")}`;
+  }
+  if (avisoMinimoFalta) {
+    const falta = PEDIDO_MINIMO - subtotal;
+    avisoMinimoFalta.textContent = `R$ ${falta.toFixed(2).replace(".", ",")}`;
+  }
+  if (checkoutBtn) {
+    checkoutBtn.disabled = true;
+    checkoutBtn.classList.add("opacity-40", "cursor-not-allowed");
+    checkoutBtn.title = `Pedido mínimo: R$ ${PEDIDO_MINIMO.toFixed(2).replace(".", ",")}`;
+  }
+  if (pdfBtn) {
+    pdfBtn.disabled = true;
+    pdfBtn.classList.add("opacity-40", "cursor-not-allowed");
+    pdfBtn.title = `Pedido mínimo: R$ ${PEDIDO_MINIMO.toFixed(2).replace(".", ",")}`;
+  }
+} else {
+  if (avisoMinimo) avisoMinimo.classList.add("hidden");
+  if (!carrinhoPassouLimite()) {
+    if (checkoutBtn) {
+      checkoutBtn.disabled = false;
+      checkoutBtn.classList.remove("opacity-40", "cursor-not-allowed");
+      checkoutBtn.title = "";
+    }
+  }
+  if (pdfBtn) {
+    pdfBtn.disabled = false;
+    pdfBtn.classList.remove("opacity-40", "cursor-not-allowed");
+    pdfBtn.title = "";
   }
 }
 
@@ -2203,6 +2253,9 @@ function aplicarConfig(cfg) {
 
   if (cfg.freteGratisValor) FRETE_GRATIS_VALOR = parseFloat(cfg.freteGratisValor) || 3500;
   if (cfg.taxaFrete) TAXA_FRETE = parseFloat(cfg.taxaFrete) || 15;
+  if (cfg.pedidoMinimo !== undefined) {
+  PEDIDO_MINIMO = parseFloat(cfg.pedidoMinimo) || 0;
+}
 
   // ✅ CORREÇÃO DO NÚMERO DO WHATSAPP AQUI
   let whatsNumero = String(cfg.whatsapp || siteConfig.whatsapp || "5588981762208").replace(/\D/g, "");
@@ -3004,11 +3057,12 @@ async function processarPedidoPublico(nomeCliente, endereco, dadosCliente) {
 // ============================================
 // CARREGAR LIBS DO PDF
 // ============================================
+
 let pdfLibsLoaded = false;
 
 async function carregarLibsPDF() {
   if (pdfLibsLoaded) return true;
-  if (window.jspdf && window.html2canvas) {
+  if (window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.prototype.autoTable) {
     pdfLibsLoaded = true;
     return true;
   }
@@ -3026,22 +3080,33 @@ async function carregarLibsPDF() {
 
     Promise.all([
       loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'),
-      loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js')
+      loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js')
     ]).then(() => {
       pdfLibsLoaded = true;
       resolve(true);
     }).catch(() => resolve(false));
   });
 }
-
 // ============================================
 // DOWNLOAD PDF
 // ============================================
+
 async function downloadPDF() {
   if (!validarNomeClienteCarrinho()) return;
 
   if (cart.length === 0) {
     showToast("Sacola vazia!", "error", 2000);
+    return;
+  }
+
+  // 💰 Pedido mínimo
+  if (pedidoAbaixoDoMinimo()) {
+    const falta = PEDIDO_MINIMO - subtotal;
+    showToast(
+      `Pedido mínimo: R$ ${PEDIDO_MINIMO.toFixed(2).replace(".", ",")}. Faltam R$ ${falta.toFixed(2).replace(".", ",")}.`,
+      "warning",
+      4000
+    );
     return;
   }
 
@@ -3055,80 +3120,240 @@ async function downloadPDF() {
   showToast("Processando pedido...", "info", 2000);
 
   try {
-    await carregarLibsPDF();
+    // 1) Carrega libs (jsPDF + autoTable)
+    const ok = await carregarLibsPDF();
+    if (!ok) throw new Error("Erro ao carregar gerador de PDF");
 
+    // 2) Salva o pedido no servidor (para pegar o número real)
     const cliente = carregarDadosCliente() || {};
     const nomeCarrinho = obterNomeClienteCarrinho();
     if (nomeCarrinho) cliente.nome = nomeCarrinho;
     const nomeCliente = cliente.nome || 'Cliente (a confirmar)';
     const enderecoCompleto = clienteEstaCadastrado() ? formatarEnderecoCompleto() : 'A confirmar via WhatsApp';
 
-    // ✅ 1. PRIMEIRO salva o pedido no servidor (para pegar o número real)
     const resultado = await processarPedidoPublico(nomeCliente, enderecoCompleto, cliente);
 
     if (!resultado || !resultado.success) {
       throw new Error((resultado && resultado.error) || "Erro ao salvar pedido");
     }
 
-    // ✅ 2. Guarda o número retornado
     ultimoNumeroPedido = resultado.numeroPedido || 0;
 
-    // ✅ 3. Agora gera o PDF (vai usar o número real)
-    document.getElementById("pdf-preview-content").innerHTML = gerarConteudoPDF();
-
-    if (document.fonts && document.fonts.ready) {
-      await document.fonts.ready;
-    }
-
-    const element = document.getElementById("pdf-content-to-print");
-    if (!element) throw new Error("Erro ao gerar preview do PDF");
-
-    const canvas = await html2canvas(element, {
-      scale: 2,
-      backgroundColor: "#ffffff",
-      useCORS: true,
-      logging: false,
-      windowWidth: element.scrollWidth,
-      windowHeight: element.scrollHeight
-    });
-    const imgData = canvas.toDataURL("image/jpeg", 0.85);
-
+    // 3) Gera o PDF com autoTable
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({
-      orientation: "portrait", unit: "mm", format: "a4", compress: true
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 10;
+    const contentWidth = pageWidth - margin * 2;
+
+    // ===== CABEÇALHO =====
+    let y = margin;
+
+    // Logo / nome
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(18);
+    doc.setTextColor(31, 77, 56);
+    doc.text("IVO PITA", margin, y + 5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text("INDÚSTRIA DE JOIAS", margin, y + 9);
+
+    // Número do pedido (direita)
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8);
+    doc.setTextColor(150, 150, 150);
+    doc.text("PEDIDO Nº", pageWidth - margin, y + 3, { align: "right" });
+
+    doc.setFontSize(14);
+    doc.setTextColor(31, 77, 56);
+    const numPedido = String(ultimoNumeroPedido || 0).padStart(3, '0');
+    doc.text(`Ped. ${numPedido}`, pageWidth - margin, y + 8, { align: "right" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(150, 150, 150);
+    const dataAtual = new Date().toLocaleDateString("pt-BR");
+    const horaAtual = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    doc.text(`${dataAtual} · ${horaAtual}`, pageWidth - margin, y + 12, { align: "right" });
+
+    y += 16;
+
+    // Linha separadora
+    doc.setDrawColor(220, 220, 220);
+    doc.setLineWidth(0.3);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 5;
+
+    // ===== CLIENTE / CONTATO =====
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text("CLIENTE", margin, y);
+    doc.text("CONTATO", pageWidth / 2, y);
+
+    y += 4;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(24, 36, 32);
+    doc.text(cliente.nome || "—", margin, y);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(cliente.tipo === 'J' ? 'Pessoa Jurídica' : 'Pessoa Física', margin, y + 4);
+
+    // Contato (direita)
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    if (cliente.celular) doc.text(`Celular: ${cliente.celular}`, pageWidth / 2, y);
+    if (cliente.email) doc.text(`E-mail: ${cliente.email}`, pageWidth / 2, y + 4);
+
+    y += 10;
+
+    // ===== ENDEREÇO =====
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text("ENDEREÇO DE ENTREGA", margin, y);
+
+    y += 4;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(80, 80, 80);
+    const enderecoLinhas = [
+      `${cliente.endereco || ''}, ${cliente.numero || ''}${cliente.complemento ? ' - ' + cliente.complemento : ''}`,
+      cliente.bairro || '',
+      `${cliente.cidade || ''} - ${cliente.estado || ''}`,
+      `CEP: ${cliente.cep || ''}`
+    ].filter(l => l.trim());
+    doc.text(enderecoLinhas.join(" / "), margin, y);
+
+    y += 8;
+
+    // ===== TABELA DE ITENS =====
+    const itensBody = cart.map((item, i) => {
+      const precoUnit = item.precoUnitario || (item.price / item.quantity);
+      let nomeItem = item.name || '';
+      let corItem = '—';
+      if (nomeItem.includes(' - ')) {
+        const partes = nomeItem.split(' - ');
+        corItem = partes.pop().trim();
+        nomeItem = partes.join(' - ').trim();
+      }
+      return [
+        String(i + 1).padStart(2, '0'),
+        item.ref || '—',
+        String(item.quantity),
+        corItem,
+        nomeItem,
+        'R$ ' + precoUnit.toFixed(2).replace('.', ','),
+        'R$ ' + item.price.toFixed(2).replace('.', ',')
+      ];
     });
 
-    const pageWidth = 210;
-    const pageHeight = 297;
-    const margin = 4;
-    const printableWidth = pageWidth - margin * 2;
-    const printableHeight = pageHeight - margin * 2;
-
-    const imgRatio = canvas.height / canvas.width;
-    let imgWidth = printableWidth;
-    let imgHeight = imgWidth * imgRatio;
-
-    if (imgHeight <= printableHeight) {
-      const yOffset = margin + (printableHeight - imgHeight) / 2;
-      pdf.addImage(imgData, "JPEG", margin, yOffset, imgWidth, imgHeight, undefined, "FAST");
-    } else {
-      let position = 0;
-      let pageNum = 0;
-      while (position < imgHeight) {
-        if (pageNum > 0) pdf.addPage();
-        pdf.addImage(imgData, "JPEG", margin, margin - position, imgWidth, imgHeight, undefined, "FAST");
-        position += printableHeight;
-        pageNum++;
+    doc.autoTable({
+      startY: y,
+      head: [['ITENS', 'REFERÊNCIA', 'QTD', 'COR', 'DESCRIÇÃO', 'VALOR UNI.', 'TOTAL']],
+      body: itensBody,
+      theme: 'plain',
+      styles: {
+        font: 'helvetica',
+        fontSize: 7.5,
+        cellPadding: 2,
+        textColor: [30, 30, 30],
+        lineColor: [220, 220, 220],
+        lineWidth: 0.1
+      },
+      headStyles: {
+        fillColor: [255, 255, 255],
+        textColor: [30, 30, 30],
+        fontStyle: 'bold',
+        fontSize: 7,
+        lineWidth: 0.3,
+        lineColor: [30, 30, 30]
+      },
+      columnStyles: {
+        0: { cellWidth: 12, halign: 'center' },
+        1: { cellWidth: 25 },
+        2: { cellWidth: 12, halign: 'center' },
+        3: { cellWidth: 20, halign: 'center' },
+        4: { cellWidth: 'auto' },
+        5: { cellWidth: 25, halign: 'right' },
+        6: { cellWidth: 25, halign: 'right', fontStyle: 'bold' }
+      },
+      margin: { left: margin, right: margin },
+      didDrawPage: function (data) {
+        // Cabeçalho em páginas 2+
+        if (data.pageNumber > 1) {
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(8);
+          doc.setTextColor(31, 77, 56);
+          doc.text(`Ped. ${numPedido}`, pageWidth - margin, margin + 4, { align: "right" });
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(7);
+          doc.setTextColor(150, 150, 150);
+          doc.text("IVO PITA — INDÚSTRIA DE JOIAS", margin, margin + 4);
+        }
       }
-    }
+    });
 
-    const dataArquivo = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    // ===== TOTAIS =====
+    let finalY = doc.lastAutoTable.finalY + 6;
+    const totalFinal = subtotal >= FRETE_GRATIS_VALOR ? subtotal : subtotal + TAXA_FRETE;
+    const freteTexto = subtotal >= FRETE_GRATIS_VALOR ? "GRÁTIS" : `R$ ${TAXA_FRETE.toFixed(2).replace('.', ',')}`;
+
+    // Caixa de totais (alinhada à direita)
+    const boxWidth = 80;
+    const boxX = pageWidth - margin - boxWidth;
+
+    doc.setDrawColor(220, 220, 220);
+    doc.setLineWidth(0.3);
+    doc.line(boxX, finalY, pageWidth - margin, finalY);
+    finalY += 4;
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(100, 100, 100);
+    doc.text(`Subtotal (${cart.reduce((s, i) => s + i.quantity, 0)} itens)`, boxX, finalY);
+    doc.text(`R$ ${subtotal.toFixed(2).replace('.', ',')}`, pageWidth - margin, finalY, { align: "right" });
+    finalY += 5;
+
+    doc.text("Frete", boxX, finalY);
+    doc.text(freteTexto, pageWidth - margin, finalY, { align: "right" });
+    finalY += 6;
+
+    doc.setDrawColor(30, 30, 30);
+    doc.setLineWidth(0.5);
+    doc.line(boxX, finalY, pageWidth - margin, finalY);
+    finalY += 5;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(31, 77, 56);
+    doc.text("TOTAL", boxX, finalY);
+    doc.setFontSize(13);
+    doc.text(`R$ ${totalFinal.toFixed(2).replace('.', ',')}`, pageWidth - margin, finalY, { align: "right" });
+
+    // ===== RODAPÉ =====
+    const rodapeY = pageHeight - margin - 5;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    doc.setTextColor(150, 150, 150);
+    doc.text("IVO PITA — INDÚSTRIA DE JOIAS", margin, rodapeY);
+    doc.text(`${siteConfig.whatsappDisplay || "(88) 99904-9636"} · ${siteConfig.email || "contato@ivopita.com.br"}`, pageWidth / 2, rodapeY, { align: "center" });
+    doc.text(siteConfig.endereco || "Juazeiro do Norte, CE", pageWidth - margin, rodapeY, { align: "right" });
+
+    // ===== SALVA =====
     const nomeArquivo = ultimoNumeroPedido > 0
       ? `Pedido_${String(ultimoNumeroPedido).padStart(3, '0')}_IvoPita.pdf`
-      : `Pedido_IvoPita_${dataArquivo}.pdf`;
-    pdf.save(nomeArquivo);
+      : `Pedido_IvoPita_${new Date().toISOString().slice(0, 10)}.pdf`;
+    doc.save(nomeArquivo);
 
-    // ✅ 4. Limpa carrinho
+    // ===== LIMPA CARRINHO =====
     cart = [];
     updateCart();
     ultimoNumeroPedido = 0;
@@ -3649,11 +3874,22 @@ document.addEventListener("DOMContentLoaded", function () {
   // CHECKOUT — nome obrigatório + limite 100 itens
   // ============================================
   document.getElementById("checkout-btn")?.addEventListener("click", () => {
-    // 1) Nome obrigatório
-    if (!validarNomeClienteCarrinho()) return;
+  // 1) Nome obrigatório
+  if (!validarNomeClienteCarrinho()) return;
 
-    // 2) Limite de 100 → força PDF
-    if (carrinhoPassouLimite()) {
+  // 2) Pedido mínimo
+  if (pedidoAbaixoDoMinimo()) {
+    const falta = PEDIDO_MINIMO - subtotal;
+    showToast(
+      `Pedido mínimo: R$ ${PEDIDO_MINIMO.toFixed(2).replace(".", ",")}. Faltam R$ ${falta.toFixed(2).replace(".", ",")}.`,
+      "warning",
+      4000
+    );
+    return;
+  }
+
+  // 3) Limite de 50 produtos → força PDF
+  if (carrinhoPassouLimite()) {
       showToast(
         `Pedidos com mais de 50 produtos diferentes devem ser finalizados via PDF (WhatsApp quebraria a mensagem).`,
         "warning",
@@ -3668,9 +3904,21 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // PDF preview — nome obrigatório
   document.getElementById("pdf-preview-btn")?.addEventListener("click", () => {
-    if (!validarNomeClienteCarrinho()) return;
-    visualizarPDF();
-  });
+  if (!validarNomeClienteCarrinho()) return;
+
+  // 💰 Pedido mínimo
+  if (pedidoAbaixoDoMinimo()) {
+    const falta = PEDIDO_MINIMO - subtotal;
+    showToast(
+      `Pedido mínimo: R$ ${PEDIDO_MINIMO.toFixed(2).replace(".", ",")}. Faltam R$ ${falta.toFixed(2).replace(".", ",")}.`,
+      "warning",
+      4000
+    );
+    return;
+  }
+
+  visualizarPDF();
+});
 
   document.getElementById("close-pdf-modal")?.addEventListener("click", () => {
     document.getElementById("pdf-preview-modal")?.classList.add("hidden");
