@@ -1887,11 +1887,35 @@ window.removeCartItem = function (id) {
   showToast("Item removido da sacola", "error", 2000);
 };
 
-window.changeQty = function (id, delta) {
+window.changeQty = async function (id, delta) {
   const item = cart.find((i) => i.id === id);
   if (!item) return;
 
   if (delta > 0) {
+    // ✅ Verifica estoque no servidor antes de aumentar
+    try {
+      const resp = await verificarEstoqueServidor(item.baseId);
+      
+      if (resp && resp.success) {
+        const estoqueTotal = parseInt(resp.saldo) || 0;
+        const jaNoCarrinho = cart
+          .filter(c => String(c.baseId) === String(item.baseId))
+          .reduce((s, c) => s + c.quantity, 0);
+        
+        if (jaNoCarrinho >= estoqueTotal) {
+          showToast(
+            `⚠️ Estoque máximo atingido para este produto (${estoqueTotal} disponíveis)`,
+            "warning",
+            2500
+          );
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn('⚠️ Não foi possível verificar estoque:', e);
+      // Se falhar, deixa aumentar (fallback)
+    }
+    
     item.quantity++;
   } else {
     if (item.quantity > 1) {
@@ -3714,9 +3738,25 @@ if (cliente.nome) {
 
     window.location.href = urlWhats;
 
-  } catch (error) {
-    console.error("❌ Erro no fallback:", error);
-    showToast("❌ " + error.message, "error", 5000);
+ } catch (error) {
+  console.error("❌ Erro no fallback:", error);
+  
+  // ✅ Se for erro de estoque, mostra a referência do produto
+  var msg = error.message || 'Erro desconhecido';
+  if (msg.includes('Estoque insuficiente')) {
+    // O backend já manda a referência, mas se quiser reforçar com o nome:
+    msg = msg.replace(/ID \d+/g, function(match) {
+      var id = match.replace('ID ', '');
+      var item = cart.find(c => String(c.baseId) === String(id));
+      if (item) {
+        return item.ref ? 'REF ' + item.ref + ' (' + item.name + ')' : item.name;
+      }
+      return match;
+    });
+  }
+  
+  showToast("❌ " + msg, "error", 5000);
+
   } finally {
     if (checkoutBtn) {
       checkoutBtn.disabled = false;
