@@ -591,12 +591,11 @@ function aplicarBuscaSidebar(termo) {
 
 // Retorna o total de unidades (não linhas) no carrinho
 function totalItensCarrinho() {
-  return cart.reduce((s, i) => s + (i.quantity || 0), 0);
+  return cart.length;
 }
 
-// Verifica se passou do limite
 function carrinhoPassouLimite() {
-  return totalItensCarrinho() > 100;
+  return cart.length > 50;
 }
 
 // Sincroniza o input do nome com o storage
@@ -1768,29 +1767,30 @@ function updateCart() {
       container.appendChild(div);
     });
 
-      // ===== LIMITE DE 100 ITENS + NOME =====
-  const totalItens = totalItensCarrinho();
-  const checkoutBtn = document.getElementById("checkout-btn");
-  const aviso = document.getElementById("cart-limite-aviso");
-  const avisoQtd = document.getElementById("cart-limite-qtd");
-  const pdfBtn = document.getElementById("pdf-preview-btn");
+  
+ // ===== LIMITE DE 50 PRODUTOS DIFERENTES =====
+const totalProdutos = totalItensCarrinho();
+const checkoutBtn = document.getElementById("checkout-btn");
+const aviso = document.getElementById("cart-limite-aviso");
+const avisoQtd = document.getElementById("cart-limite-qtd");
+const pdfBtn = document.getElementById("pdf-preview-btn");
 
-  if (totalItens > 100) {
-    if (checkoutBtn) checkoutBtn.style.display = "none";
-    if (aviso) aviso.classList.remove("hidden");
-    if (avisoQtd) avisoQtd.textContent = totalItens;
-    if (pdfBtn) {
-      pdfBtn.classList.remove("flex-1");
-      pdfBtn.classList.add("w-full");
-    }
-  } else {
-    if (checkoutBtn) checkoutBtn.style.display = "";
-    if (aviso) aviso.classList.add("hidden");
-    if (pdfBtn) {
-      pdfBtn.classList.add("flex-1");
-      pdfBtn.classList.remove("w-full");
-    }
+if (totalProdutos > 50) {
+  if (checkoutBtn) checkoutBtn.style.display = "none";
+  if (aviso) aviso.classList.remove("hidden");
+  if (avisoQtd) avisoQtd.textContent = totalProdutos;
+  if (pdfBtn) {
+    pdfBtn.classList.remove("flex-1");
+    pdfBtn.classList.add("w-full");
   }
+} else {
+  if (checkoutBtn) checkoutBtn.style.display = "";
+  if (aviso) aviso.classList.add("hidden");
+  if (pdfBtn) {
+    pdfBtn.classList.add("flex-1");
+    pdfBtn.classList.remove("w-full");
+  }
+}
 
   // Restaura nome do cliente no input
   sincronizarNomeCarrinho();
@@ -3639,7 +3639,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // 2) Limite de 100 → força PDF
     if (carrinhoPassouLimite()) {
       showToast(
-        `Pedidos com mais de 100 itens devem ser finalizados via PDF (WhatsApp quebraria a mensagem).`,
+        `Pedidos com mais de 50 produtos diferentes devem ser finalizados via PDF (WhatsApp quebraria a mensagem).`,
         "warning",
         4000
       );
