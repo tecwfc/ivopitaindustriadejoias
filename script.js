@@ -3250,11 +3250,27 @@ if (cliente.nome) {
     `*--------------------------------------------------*\n` +
     `*ITENS DO PEDIDO*\n` +
     `*--------------------------------------------------*\n` +
-    cart.map((i) =>
-      `- *${i.quantity}x* ${i.name}${i.ref ? ` _(Ref: ${i.ref})_` : ""}\n` +
-      `     Valor un: R$ ${(i.price / i.quantity).toFixed(2).replace(".", ",")}\n` +
-      `     Subtotal: R$ ${i.price.toFixed(2).replace(".", ",")}`
-    ).join("\n\n") +
+    cart.map((i) => {
+  // 🎨 Separa a cor do nome (se existir " - ")
+  let nomeItem = i.name || '';
+  let corItem = '';
+  if (nomeItem.includes(' - ')) {
+    const partes = nomeItem.split(' - ');
+    corItem = partes.pop().trim();
+    nomeItem = partes.join(' - ').trim();
+  }
+
+  // 📝 Monta a linha do item conforme o novo formato
+  const refTexto = i.ref ? `(Ref: ${i.ref}) ` : '';
+  const corTexto = corItem ? `  ${corItem}- ` : '';
+
+  return (
+    `* *${i.quantity}x* ${refTexto}${corTexto}${nomeItem}\n` +
+    `     Valor un: R$ ${(i.price / i.quantity).toFixed(2).replace(".", ",")}` +
+    `     Subtotal: R$ ${i.price.toFixed(2).replace(".", ",")}`
+  );
+}).join("\n\n") +
+
     `\n\n*--------------------------------------------------*\n` +
     `*RESUMO FINANCEIRO*\n` +
     `*--------------------------------------------------*\n` +
