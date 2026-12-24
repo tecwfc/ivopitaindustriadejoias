@@ -265,19 +265,24 @@
             display: inline-block;
         }
 
-        .btn-group {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
+                .btn-group {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                position: relative;
+                z-index: 1;
+            }
 
-        .btn-group button {
-            flex: 1;
-            min-width: 80px;
-            font-size: 12px;
-            padding: 8px 12px;
-            justify-content: center;
-        }
+            .btn-group button {
+                flex: 1;
+                min-width: 80px;
+                font-size: 12px;
+                padding: 8px 12px;
+                justify-content: center;
+                position: relative;
+                z-index: 2;
+                pointer-events: auto !important;
+            }
 
         @media (max-width: 480px) {
             .btn-group button {
@@ -1742,6 +1747,261 @@
                 font-size: 10px;
             }
         }
+
+        /* ===== MELHORIA VISUAL DO MODAL DE PRODUTO ===== */
+
+/* Labels — pretas e legíveis */
+#formProduto label {
+    color: #111827 !important;  /* cinza quase preto */
+    font-weight: 800 !important;
+    font-size: 11px !important;
+    letter-spacing: 0.04em !important;
+}
+
+/* Textos de ajuda (field-hint) — cinza escuro */
+#formProduto .field-hint,
+#formProduto small {
+    color: #4b5563 !important;  /* cinza escuro */
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+}
+
+#formProduto .field-hint strong,
+#formProduto small strong {
+    color: #1f4d38 !important;  /* verde escuro */
+    font-weight: 800 !important;
+}
+
+/* Inputs, selects, textareas — texto bem escuro */
+#formProduto input[type="text"],
+#formProduto input[type="number"],
+#formProduto input[type="email"],
+#formProduto input[type="date"],
+#formProduto select,
+#formProduto textarea {
+    color: #111827 !important;  /* texto preto */
+    font-weight: 600 !important;
+    font-size: 13px !important;
+}
+
+/* Placeholder — cinza visível */
+#formProduto input::placeholder,
+#formProduto textarea::placeholder {
+    color: #9ca3af !important;
+    font-weight: 400 !important;
+}
+
+/* Input readonly (não usado mais, mas caso volte) */
+#formProduto input[readonly] {
+    color: #374151 !important;
+    background: #f3f4f6 !important;
+}
+
+/* Títulos das seções — mais escuros */
+#modalProduto .form-section-title {
+    color: #111827 !important;
+    font-weight: 800 !important;
+}
+
+/* Checkboxes — texto preto */
+#formProduto .checkbox-group label {
+    color: #111827 !important;
+    font-weight: 700 !important;
+}
+
+/* Título do modal — branco (já está) */
+#modalProduto .modal-content > div:first-child h3 {
+    color: #ffffff !important;
+}
+/* ============================================ */
+/* 🎨 MELHORIA VISUAL — MODAL DE PRODUTO        */
+/* ============================================ */
+
+/* Labels — pretas, fortes, legíveis */
+#formProduto label {
+    color: #000000 !important;
+    font-weight: 800 !important;
+    font-size: 11.5px !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    margin-bottom: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+}
+
+/* Textos de ajuda — cinza escuro legível */
+#formProduto .field-hint,
+#formProduto small {
+    color: #374151 !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+    margin-top: 4px !important;
+    display: block !important;
+}
+
+#formProduto .field-hint strong,
+#formProduto small strong {
+    color: #1f4d38 !important;
+    font-weight: 800 !important;
+}
+
+/* Inputs, selects, textareas — texto preto */
+#formProduto input[type="text"],
+#formProduto input[type="number"],
+#formProduto input[type="email"],
+#formProduto input[type="date"],
+#formProduto select,
+#formProduto textarea {
+    color: #000000 !important;
+    font-weight: 600 !important;
+    font-size: 14px !important;
+    background: #ffffff !important;
+    border: 2px solid #d1d5db !important;
+    border-radius: 10px !important;
+    padding: 11px 14px !important;
+    outline: none !important;
+    transition: all 0.2s ease !important;
+}
+
+#formProduto input:focus,
+#formProduto select:focus,
+#formProduto textarea:focus {
+    border-color: #2f6b4f !important;
+    box-shadow: 0 0 0 4px rgba(47, 107, 79, 0.15) !important;
+    background: #ffffff !important;
+}
+
+/* Placeholder — cinza visível */
+#formProduto input::placeholder,
+#formProduto textarea::placeholder {
+    color: #9ca3af !important;
+    font-weight: 400 !important;
+    font-size: 13px !important;
+}
+
+/* Títulos das seções — pretos e destacados */
+#modalProduto .form-section-title {
+    color: #000000 !important;
+    font-weight: 800 !important;
+    font-size: 12px !important;
+    letter-spacing: 0.08em !important;
+    padding-bottom: 10px !important;
+    margin-bottom: 16px !important;
+    border-bottom: 2px dashed #d1d5db !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+}
+
+#modalProduto .form-section-title i {
+    background: linear-gradient(135deg, #eef4ef, #d9e7de) !important;
+    color: #1f4d38 !important;
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+}
+
+/* Seções com fundo mais claro e borda mais visível */
+#modalProduto .form-section {
+    background: #ffffff !important;
+    border: 1px solid #e5e7eb !important;
+    border-radius: 14px !important;
+    padding: 18px 20px !important;
+    margin-bottom: 18px !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* Checkboxes — texto preto */
+#formProduto .checkbox-group {
+    background: #f0f7f2 !important;
+    border: 2px dashed #86efac !important;
+    border-radius: 12px !important;
+    padding: 16px !important;
+    gap: 20px !important;
+}
+
+#formProduto .checkbox-group label {
+    color: #000000 !important;
+    font-weight: 700 !important;
+    font-size: 13.5px !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+}
+
+#formProduto .checkbox-group input[type="checkbox"] {
+    width: 20px !important;
+    height: 20px !important;
+    accent-color: #2f6b4f !important;
+    cursor: pointer !important;
+}
+
+/* Botão "Adicionar categoria" */
+#formProduto .campo-categoria button {
+    background: linear-gradient(135deg, #2f6b4f, #1f4d38) !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    font-size: 11px !important;
+    padding: 0 18px !important;
+    border-radius: 10px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    box-shadow: 0 4px 10px rgba(47, 107, 79, 0.25) !important;
+}
+
+/* Preview de imagem — mais visível */
+#formProduto .image-preview-box {
+    border: 2px dashed #86efac !important;
+    background: #f0f7f2 !important;
+    border-radius: 12px !important;
+    padding: 14px !important;
+}
+
+#formProduto .image-preview-box .preview-title {
+    color: #000000 !important;
+    font-weight: 800 !important;
+    font-size: 12px !important;
+}
+
+#formProduto .image-preview-box .preview-info p {
+    color: #374151 !important;
+    font-weight: 500 !important;
+}
+
+/* Título do modal — branco (já está) */
+#modalProduto .modal-content > div:first-child h3 {
+    color: #ffffff !important;
+    font-weight: 800 !important;
+}
+
+/* Footer do modal — botões mais visíveis */
+#modalProduto .modal-footer {
+    background: #ffffff !important;
+    border-top: 2px solid #e5e7eb !important;
+    padding: 18px 24px !important;
+}
+
+#modalProduto .modal-footer button {
+    font-weight: 800 !important;
+    font-size: 12px !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    padding: 12px 24px !important;
+    border-radius: 10px !important;
+}
+
+/* Labels com * obrigatório — vermelho */
+#formProduto label:has(+ input[required])::after,
+#formProduto label:has(+ select[required])::after {
+    content: ' *';
+    color: #dc2626 !important;
+    font-weight: 900 !important;
+}
     </style>
 </head>
 
@@ -2044,32 +2304,25 @@
                 <form id="formProduto">
                     <input type="hidden" id="editID">
 
-                    <div class="form-section">
-                        <div class="form-section-title">
-                            <i class="fas fa-tag"></i>
-                            Identificação
+                   <div class="form-section">
+                    <div class="form-section-title">
+                        <i class="fas fa-tag"></i>
+                        Identificação
+                    </div>
+                    <div class="grid">
+                        <!-- ID agora é hidden (não aparece na tela) -->
+                        <input type="hidden" id="ID">
+                        <div>
+                            <label>Referência *</label>
+                            <input type="text" id="referencia" required placeholder="Ex: AG 001">
+                            <small class="field-hint">🔑 <strong>Único</strong> — usado para identificar o produto</small>
                         </div>
-                        <div class="grid">
-                            <div>
-                                <label>ID</label>
-                                <div class="flex items-center gap-2">
-                                    <input type="text" id="ID" readonly placeholder="Automático">
-                                    <span class="id-auto"><i class="fas fa-robot"></i> Auto</span>
-                                </div>
-                            </div>
-                            <div>
-                                <label>Referência *</label>
-                                <input type="text" id="referencia" required placeholder="Ex: AG 001">
-                                <small class="field-hint">🔑 <strong>Único</strong> — usado para identificar o
-                                    produto</small>
-                            </div>
-                            <div class="col-span-2">
-                                <label>Nome do Produto *</label>
-                                <input type="text" id="Nome do Produto" required
-                                    placeholder="Ex: Argola Dourada Lisa Pequena">
-                            </div>
+                        <div>
+                            <label>Nome do Produto *</label>
+                            <input type="text" id="Nome do Produto" required placeholder="Ex: Argola Dourada Lisa Pequena">
                         </div>
                     </div>
+                </div>
 
                     <div class="form-section">
                         <div class="form-section-title">
@@ -2158,12 +2411,6 @@
                                 <label>Estoque Total *</label>
                                 <input type="number" id="Estoque" required placeholder="0" value="0">
                                 <small class="field-hint">Quantidade <strong>física</strong> em estoque</small>
-                            </div>
-                            <div>
-                                <label>Saldo Estoque *</label>
-                                <input type="number" id="Saldo Estoque" required placeholder="0" value="0">
-                                <small class="field-hint">Deixe <strong>igual ao Estoque</strong> para novo
-                                    produto</small>
                             </div>
                         </div>
                     </div>
@@ -4640,7 +4887,6 @@ function gerarPDFComLista(dados) {
                 document.getElementById('Disponível').checked = true;
                 document.getElementById('Destaque').checked = false;
                 document.getElementById('Estoque').value = 0;
-                document.getElementById('Saldo Estoque').value = 0;
                 carregarCategoriasFixas();
                 document.getElementById('Subcategoria').value = "";
                 document.getElementById('modalProduto').classList.add('active');
@@ -4745,7 +4991,7 @@ function gerarPDFComLista(dados) {
             e.preventDefault();
             const idEdicao = document.getElementById('editID').value;
             const nome = document.getElementById('Nome do Produto').value.trim();
-            const referencia = document.getElementById('referencia').value.trim();
+            const referencia = document.getElementById('referencia').value.trim().toUpperCase();
             const preco = document.getElementById('Preço').value.replace(',', '.');
             const quantidade = document.getElementById('Quantidade').value.trim();
             const categoria = document.getElementById('Categoria').value;
@@ -4756,7 +5002,7 @@ function gerarPDFComLista(dados) {
             const disponivel = document.getElementById('Disponível').checked ? 'sim' : 'nao';
             const destaque = document.getElementById('Destaque').checked ? 'sim' : 'nao';
             const estoque = parseInt(document.getElementById('Estoque').value) || 0;
-            const saldoEstoque = parseInt(document.getElementById('Saldo Estoque').value) || 0;
+            const saldoEstoque = 0; // valor inicial (a fórmula da planilha vai calcular)
 
             if (!nome) { alert('Preencha o Nome do Produto'); return; }
             if (!referencia) { alert('Preencha a Referência'); return; }
@@ -4786,11 +5032,11 @@ function gerarPDFComLista(dados) {
                     if (result.acao === 'atualizado') mensagem = `✅ Atualizado! Estoque: ${result.estoque_anterior} + ${result.estoque_adicionado} = ${result.estoque_novo}`;
                     alert(mensagem);
                     if (!idEdicao) {
-                        document.getElementById('formProduto').reset();
-                        document.getElementById('Disponível').checked = true;
-                        document.getElementById('Estoque').value = 0;
-                        document.getElementById('Saldo Estoque').value = 0;
-                    }
+                    document.getElementById('formProduto').reset();
+                    document.getElementById('Disponível').checked = true;
+                    document.getElementById('Estoque').value = 0;
+                   
+                }
                     fecharModal('modalProduto');
                     carregarProdutos();
                     setTimeout(() => carregarProdutos(), 1500);
@@ -4817,14 +5063,13 @@ function gerarPDFComLista(dados) {
             document.getElementById('editID').value = p.ID;
             document.getElementById('ID').value = p.ID;
             document.getElementById('Nome do Produto').value = p["Nome do Produto"] || '';
-            document.getElementById('referencia').value = p.referencia || '';
+            document.getElementById('referencia').value = (p.referencia || '').toUpperCase();
             document.getElementById('Preço').value = p.Preço || 0;
             document.getElementById('Quantidade').value = p.Quantidade || '';
             document.getElementById('Estoque').value = p.Estoque || 0;
             document.getElementById('Cores').value = p.Cores || '';
             document.getElementById('Tamanho').value = p.Tamanho || '';
             document.getElementById('Imagem').value = p.Imagem || '';
-            document.getElementById('Saldo Estoque').value = p["Saldo Estoque"] || 0;
             document.getElementById('Disponível').checked = String(p.Disponível || '').toLowerCase().trim() === 'sim';
             document.getElementById('Destaque').checked = String(p.Destaque || '').toLowerCase().trim() === 'sim';
 
@@ -5141,6 +5386,14 @@ function gerarPDFComLista(dados) {
 
             const catSelect = document.getElementById('Categoria');
             if (catSelect) catSelect.addEventListener('change', atualizarSubcategorias);
+            const inputRef = document.getElementById('referencia');
+            if (inputRef) {
+                inputRef.addEventListener('input', function () {
+                    const pos = this.selectionStart;
+                    this.value = this.value.toUpperCase();
+                    this.setSelectionRange(pos, pos);
+                });
+            }
 
             const filtroSub = document.getElementById('filtro-subcategoria');
             if (filtroSub) filtroSub.addEventListener('input', renderizarTabelaProdutos);
