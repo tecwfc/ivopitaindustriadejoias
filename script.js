@@ -2637,11 +2637,12 @@ window.openSizeSelector = function (id, name, ref, price, img) {
     estoqueDisponivel = cached - jaNoCarrinho;
   }
 
-  if (estoqueDisponivel <= 0) {
+ if (estoqueDisponivel <= 0) {
+    const refTexto = ref ? ` (Ref: ${ref})` : '';
     showToast(
       jaNoCarrinho > 0
-        ? `Você já tem ${jaNoCarrinho} no carrinho. Estoque total: ${estoqueLocal}.`
-        : "Produto esgotado!",
+        ? `Você já tem ${jaNoCarrinho} no carrinho${refTexto}. Estoque total: ${estoqueLocal}.`
+        : `Produto esgotado!${refTexto}`,
       "error", 3000
     );
     return;
