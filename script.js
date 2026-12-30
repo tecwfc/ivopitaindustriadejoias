@@ -2966,7 +2966,7 @@ function gerarConteudoPDF() {
         <div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #e5e7eb; display: flex; justify-content: space-between; align-items: center; font-size: 8px; color: #9ca3af;">
           <div>
             <div style="font-weight: 700; color: #1f4d38; letter-spacing: 0.05em; font-size: 9px; margin-bottom: 3px;">IVO PITA — INDÚSTRIA DE JOIAS</div>
-            <div>${siteConfig.whatsappDisplay || "(88) 99904-9636"} · ${siteConfig.email || "contato@ivopita.com.br"}</div>
+            <div>${siteConfig.whatsappDisplay || "(88) 98176-2208"} · ${siteConfig.email || "contato@ivopita.com.br"}</div>
           </div>
           <div style="text-align: right;">
             <div style="font-weight: 700; color: #1f4d38; letter-spacing: 0.05em; font-size: 9px; margin-bottom: 3px;">${siteConfig.instagramDisplay || "@ivopita"}</div>
@@ -3369,7 +3369,7 @@ async function downloadPDF() {
     doc.setFontSize(7);
     doc.setTextColor(150, 150, 150);
     doc.text("IVO PITA — INDÚSTRIA DE JOIAS", margin, rodapeY);
-    doc.text(`${siteConfig.whatsappDisplay || "(88) 99904-9636"} · ${siteConfig.email || "contato@ivopita.com.br"}`, pageWidth / 2, rodapeY, { align: "center" });
+    doc.text(`${siteConfig.whatsappDisplay || "(88) 98176-2208"} · ${siteConfig.email || "contato@ivopita.com.br"}`, pageWidth / 2, rodapeY, { align: "center" });
     doc.text(siteConfig.endereco || "Juazeiro do Norte, CE", pageWidth - margin, rodapeY, { align: "right" });
 
     // ===== SALVA =====
